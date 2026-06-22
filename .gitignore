@@ -1,0 +1,14 @@
+target/
+**/target/
+
+node_modules/
+frontend/node_modules/
+
+dist/
+frontend/dist/
+
+.metadata/
+.settings/
+
+.chrome-*
+*.log
