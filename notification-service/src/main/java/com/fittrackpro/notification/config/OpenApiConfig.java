@@ -14,7 +14,7 @@ public class OpenApiConfig {
     @Bean
     OpenAPI notificationOpenApi() {
         return securedOpenApi("FitTrack Pro Notification Service",
-                "In-app notification, SMTP email, password reset email, support email, and Kafka notification APIs.");
+                "In-app notification, SMTP email, password reset email, and support email APIs.");
     }
 
     private OpenAPI securedOpenApi(String title, String description) {

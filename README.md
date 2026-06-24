@@ -9,6 +9,8 @@ Guides included at the project root:
 - `ECLIPSE_RUN_FLOW_GUIDE.html`
 - `GITHUB_UPLOAD_DOWNLOAD_SETUP_GUIDE.html`
 - `FitTrack-Pro-Project-Flow-Guide.html`
+- `database/fittrack_pro_full_setup.sql`
+- `database/fittrack_pro_database_contents_report.html`
 - `FITTRACK_PRO_BEGINNER_STARTUP_AND_DEMO_GUIDE.html`
 - `FitTrack Pro Backend Questions Guide.pdf`
 
@@ -93,7 +95,16 @@ Update them before running in your environment if needed.
 
 If Eclipse shows `Communications link failure` or `Connection refused` during service startup, MySQL is not reachable. Start the local MySQL service, confirm it listens on `localhost:3306`, and check the username/password in the service `application.properties` files.
 
-Kafka is optional for the normal Eclipse demo flow. Notification events use REST fallback by default. Only install/start Kafka locally if you intentionally set `FITTRACK_NOTIFICATIONS_KAFKA_ENABLED=true`.
+Notifications are sent through Feign/REST calls to `notification-service`, so no message broker is required for the normal Eclipse demo flow.
+
+For a fresh office laptop with empty MySQL, import the full SQL setup before running services:
+
+```powershell
+cd "C:\Fittrack Pro"
+mysql -uroot -proot < database\fittrack_pro_full_setup.sql
+```
+
+This creates all project databases, tables, and current seed data, including gyms, trainer accounts, food catalog rows, and workout catalog rows.
 
 ## Eclipse Import
 
@@ -322,5 +333,5 @@ The dashboard supports:
 - Trainers can create workout plans and diet plans.
 - Diet logs automatically calculate `totalCalories = quantity * caloriesPerUnit` and `totalProtein = quantity * proteinPerUnit`.
 - User profile responses calculate BMI and BMI category from stored height and weight.
-- Notifications are distributed through the dedicated `notification-service`.
+- Notifications are sent through the dedicated `notification-service`.
 - Analytics combines diet, protein, BMI, activity, and workout completion into daily and weekly dashboard responses.
