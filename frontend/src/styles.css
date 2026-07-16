@@ -568,6 +568,52 @@ textarea {
   font-size: 2rem;
 }
 
+.bmi-gauge-wrap {
+  align-items: center;
+  background: rgba(255, 255, 255, 0.62);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  display: flex;
+  gap: 18px;
+  margin-top: 18px;
+  padding: 18px;
+}
+
+.bmi-gauge {
+  align-items: center;
+  animation: gauge-pop 600ms ease-out;
+  background:
+    radial-gradient(circle at center, white 0 57%, transparent 58%),
+    conic-gradient(var(--teal) var(--bmi-progress), rgba(21, 38, 56, 0.1) 0);
+  border-radius: 50%;
+  display: flex;
+  flex-direction: column;
+  height: 118px;
+  justify-content: center;
+  min-width: 118px;
+  width: 118px;
+}
+
+.bmi-gauge strong {
+  color: var(--ink);
+  font-size: 1.65rem;
+}
+
+.bmi-gauge span {
+  color: var(--muted);
+  font-size: 0.75rem;
+  text-transform: uppercase;
+}
+
+@keyframes gauge-pop {
+  from {
+    transform: scale(0.94);
+  }
+  to {
+    transform: scale(1);
+  }
+}
+
 .goal-status-grid {
   min-height: 260px;
   display: grid;

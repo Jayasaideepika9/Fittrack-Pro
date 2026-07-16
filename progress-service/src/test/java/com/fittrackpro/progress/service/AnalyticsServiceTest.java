@@ -6,7 +6,6 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.when;
 
-import com.fittrackpro.progress.dto.DailyActivitySummaryResponse;
 import com.fittrackpro.progress.dto.DailyAnalyticsResponse;
 import com.fittrackpro.progress.dto.DailyCaloriesResponse;
 import com.fittrackpro.progress.dto.UserProfileResponse;
@@ -36,22 +35,14 @@ class AnalyticsServiceTest {
 
     @Test
     void getDailyAnalyticsShouldCombineServiceResponses() {
-        mockGet(new DailyCaloriesResponse(), DailyActivitySummaryResponse.class, WorkoutDailySummaryResponse.class);
+        mockGet(new DailyCaloriesResponse(), WorkoutDailySummaryResponse.class);
     }
 
-    private void mockGet(DailyCaloriesResponse calories, Class<DailyActivitySummaryResponse> activityType,
-                         Class<WorkoutDailySummaryResponse> workoutType) {
+    private void mockGet(DailyCaloriesResponse calories, Class<WorkoutDailySummaryResponse> workoutType) {
         calories.setUserId(2L);
         calories.setDate(LocalDate.of(2026, 4, 8));
         calories.setTotalCalories(600.0);
         calories.setTotalProtein(95.0);
-
-        DailyActivitySummaryResponse activity = new DailyActivitySummaryResponse();
-        activity.setUserId(2L);
-        activity.setDate(LocalDate.of(2026, 4, 8));
-        activity.setTotalStepGoal(10000);
-        activity.setStepGoalCompleted(true);
-        activity.setTotalCaloriesBurned(350.0);
 
         WorkoutDailySummaryResponse workout = new WorkoutDailySummaryResponse();
         workout.setDate(LocalDate.of(2026, 4, 8));
@@ -84,7 +75,6 @@ class AnalyticsServiceTest {
         lenient().when(headersSpec.header(anyString(), anyString())).thenAnswer(invocation -> headersSpec);
         lenient().when(headersSpec.retrieve()).thenReturn(responseSpec);
         lenient().when(responseSpec.bodyToMono(DailyCaloriesResponse.class)).thenReturn(Mono.just(calories));
-        lenient().when(responseSpec.bodyToMono(activityType)).thenReturn(Mono.just(activity));
         lenient().when(responseSpec.bodyToMono(workoutType)).thenReturn(Mono.just(workout));
         lenient().when(responseSpec.bodyToMono(UserProfileResponse.class)).thenReturn(Mono.just(profile));
         lenient().when(responseSpec.bodyToMono(org.mockito.ArgumentMatchers.<ParameterizedTypeReference<?>>any())).thenReturn(Mono.empty());
@@ -94,9 +84,7 @@ class AnalyticsServiceTest {
 
         assertEquals(600.0, response.getTotalCaloriesConsumed());
         assertEquals(95.0, response.getTotalProteinConsumed());
-        assertEquals(10000, response.getTotalStepGoal());
-        assertEquals(true, response.getStepGoalCompleted());
-        assertEquals(390.0, response.getTotalCaloriesBurned());
+        assertEquals(40.0, response.getTotalCaloriesBurned());
         assertEquals(1L, response.getWorkoutsCompleted());
         assertEquals(23.4, response.getBmi());
     }

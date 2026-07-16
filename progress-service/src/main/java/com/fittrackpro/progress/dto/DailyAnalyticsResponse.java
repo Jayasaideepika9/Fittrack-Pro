@@ -8,8 +8,6 @@ public class DailyAnalyticsResponse {
     private LocalDate date;
     private Double totalCaloriesConsumed;
     private Double totalProteinConsumed;
-    private Integer totalStepGoal;
-    private Boolean stepGoalCompleted;
     private Double totalCaloriesBurned;
     private Long workoutsCompleted;
     private Double bmi;
@@ -21,15 +19,12 @@ public class DailyAnalyticsResponse {
 
     @SuppressWarnings("java:S107")
     public DailyAnalyticsResponse(Long userId, LocalDate date, Double totalCaloriesConsumed, Double totalProteinConsumed,
-                                  Integer totalStepGoal, Boolean stepGoalCompleted,
                                   Double totalCaloriesBurned, Long workoutsCompleted,
                                   Double bmi, String bmiCategory) {
         this.userId = userId;
         this.date = date;
         this.totalCaloriesConsumed = totalCaloriesConsumed;
         this.totalProteinConsumed = totalProteinConsumed;
-        this.totalStepGoal = totalStepGoal;
-        this.stepGoalCompleted = stepGoalCompleted;
         this.totalCaloriesBurned = totalCaloriesBurned;
         this.workoutsCompleted = workoutsCompleted;
         this.bmi = bmi;
@@ -50,14 +45,6 @@ public class DailyAnalyticsResponse {
 
     public Double getTotalProteinConsumed() {
         return totalProteinConsumed;
-    }
-
-    public Integer getTotalStepGoal() {
-        return totalStepGoal;
-    }
-
-    public Boolean getStepGoalCompleted() {
-        return stepGoalCompleted;
     }
 
     public Double getTotalCaloriesBurned() {

@@ -42,7 +42,8 @@ public class DietNutritionCatalogService {
             if (matches(normalized, item)) {
                 return new FoodNutritionResponse(foodName.trim(), item.getCaloriesPerUnit(),
                         item.getProteinPerUnit(), item.getQuantityHint(),
-                        item.getServingUnit(), item.getQuantityReference());
+                        item.getServingUnit(), item.getQuantityReference(),
+                        item.getCategory(), item.getCarbsPerUnit(), item.getFatPerUnit(), item.getFiberPerUnit());
             }
         }
         throw new IllegalArgumentException("No nutrition reference found for food: " + foodName);
@@ -131,12 +132,13 @@ public class DietNutritionCatalogService {
     private FoodCatalogItem item(String foodName, double caloriesPerUnit, double proteinPerUnit,
                                  String quantityHint, String servingUnit, String quantityReference, String aliases) {
         return new FoodCatalogItem(foodName, caloriesPerUnit, proteinPerUnit,
-                quantityHint, servingUnit, quantityReference, aliases);
+                quantityHint, servingUnit, quantityReference, aliases, null, null, null, null);
     }
 
     private FoodNutritionResponse toResponse(FoodCatalogItem item) {
         return new FoodNutritionResponse(item.getFoodName(), item.getCaloriesPerUnit(),
-                item.getProteinPerUnit(), item.getQuantityHint(), item.getServingUnit(), item.getQuantityReference());
+                item.getProteinPerUnit(), item.getQuantityHint(), item.getServingUnit(), item.getQuantityReference(),
+                item.getCategory(), item.getCarbsPerUnit(), item.getFatPerUnit(), item.getFiberPerUnit());
     }
 
     private boolean matches(String normalized, FoodCatalogItem item) {

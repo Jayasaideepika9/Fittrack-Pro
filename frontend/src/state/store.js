@@ -2,11 +2,6 @@ import { configureStore, createSlice } from "@reduxjs/toolkit";
 
 const SESSION_KEY = "fittrackpro-session";
 
-function loadSession() {
-  const stored = localStorage.getItem(SESSION_KEY);
-  return stored ? JSON.parse(stored) : null;
-}
-
 function sectionFromPath(pathname) {
   if (pathname.startsWith("/admin")) {
     return "admin";
@@ -17,7 +12,7 @@ function sectionFromPath(pathname) {
 const appSlice = createSlice({
   name: "app",
   initialState: {
-    session: loadSession(),
+    session: null,
     currentSection: sectionFromPath(window.location.pathname),
     status: null
   },

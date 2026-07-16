@@ -39,6 +39,14 @@ public class RegisterRequest {
 
     private String gymCode;
 
+    private Long membershipPlanId;
+
+    private Integer experienceYears;
+
+    private String specialization;
+
+    private Double rating;
+
     public RegisterRequest() {
         // Required by framework serialization or persistence.
     }
@@ -129,5 +137,37 @@ public class RegisterRequest {
 
     public void setGymCode(String gymCode) {
         this.gymCode = gymCode;
+    }
+
+    public Long getMembershipPlanId() {
+        return membershipPlanId;
+    }
+
+    public void setMembershipPlanId(Long membershipPlanId) {
+        this.membershipPlanId = membershipPlanId;
+    }
+
+    public Integer getExperienceYears() {
+        return experienceYears;
+    }
+
+    public void setExperienceYears(Integer experienceYears) {
+        this.experienceYears = experienceYears;
+    }
+
+    public String getSpecialization() {
+        return specialization;
+    }
+
+    public void setSpecialization(String specialization) {
+        this.specialization = specialization;
+    }
+
+    public Double getRating() {
+        return rating;
+    }
+
+    public void setRating(Double rating) {
+        this.rating = rating;
     }
 }

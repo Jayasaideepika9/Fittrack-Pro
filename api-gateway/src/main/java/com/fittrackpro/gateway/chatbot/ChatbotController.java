@@ -1,8 +1,10 @@
 package com.fittrackpro.gateway.chatbot;
 
 import jakarta.validation.Valid;
+import org.springframework.http.HttpHeaders;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -17,7 +19,8 @@ public class ChatbotController {
     }
 
     @PostMapping("/message")
-    public ChatbotResponse message(@Valid @RequestBody ChatbotRequest request) {
-        return chatbotService.answer(request);
+    public ChatbotResponse message(@Valid @RequestBody ChatbotRequest request,
+                                   @RequestHeader(HttpHeaders.AUTHORIZATION) String authorizationHeader) {
+        return chatbotService.answer(request, authorizationHeader);
     }
 }

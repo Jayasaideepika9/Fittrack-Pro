@@ -1,38 +1,108 @@
 package com.fittrackpro.gateway.chatbot;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import org.springframework.core.ParameterizedTypeReference;
+import org.springframework.http.HttpHeaders;
 import org.springframework.stereotype.Service;
+import org.springframework.web.reactive.function.client.WebClient;
 
 @Service
 public class ChatbotService {
 
-    public ChatbotResponse answer(ChatbotRequest request) {
-        String message = request.getMessage().toLowerCase(Locale.ROOT);
-        String answer;
-        List<String> suggestions;
+    private final WebClient.Builder webClientBuilder;
 
-        if (message.contains("trainer") || message.contains("code")) {
-            answer = "Trainer users can share the trainer code shown in Trainer Center. During user registration, choose Join under a trainer, select the gym first, then choose a trainer from that gym.";
-            suggestions = List.of("Open Trainer Center", "Check assigned members", "Assign workout plan");
-        } else if (message.contains("password") || message.contains("otp") || message.contains("reset")) {
-            answer = "Use Forgot Password on the login screen. FitTrack Pro emails a time-limited OTP and stores only a BCrypt hash of that OTP.";
-            suggestions = List.of("Send reset OTP", "Enter OTP and new password", "Try login again");
-        } else if (message.contains("diet") || message.contains("protein") || message.contains("calorie")) {
-            answer = "Diet Log can look up nutrition values, save calories and protein, and feed the daily and weekly analytics dashboard.";
-            suggestions = List.of("Open Diet Log", "Lookup nutrition", "Review weekly trend");
-        } else if (message.contains("workout") || message.contains("complete")) {
-            answer = "Trainers assign workouts to users. Users mark assigned workouts complete, and progress analytics counts completions by day.";
-            suggestions = List.of("Open Workout Log", "Assign workout", "Mark complete");
-        } else if (message.contains("notification") || message.contains("email")) {
-            answer = "Notifications appear in-app for profile, workout, diet, and progress events. SMTP email is used for support and password reset messages.";
-            suggestions = List.of("Open Notifications", "Mark notification read", "Send support email");
-        } else {
-            answer = "I can help with FitTrack Pro navigation, trainer workflows, password reset OTPs, diet tracking, workout completion, and notifications.";
-            suggestions = List.of("How do I reset password?", "How does trainer code work?", "How are calories tracked?");
+    public ChatbotService(WebClient.Builder webClientBuilder) {
+        this.webClientBuilder = webClientBuilder;
+    }
+
+    public ChatbotResponse answer(ChatbotRequest request, String authorizationHeader) {
+        String message = request.getMessage().toLowerCase(Locale.ROOT);
+        Long userId = request.getUserId();
+        if (userId == null) {
+            return new ChatbotResponse("I need the authenticated user context before I can answer from FitTrack Pro data.",
+                    List.of("Refresh dashboard", "Login again"), LocalDateTime.now());
         }
 
-        return new ChatbotResponse(answer, suggestions, LocalDateTime.now());
+        if (message.contains("bmi")) {
+            Map<String, Object> analytics = getMap("lb://PROGRESS-SERVICE/analytics/user/{userId}/daily?date={date}",
+                    authorizationHeader, userId, LocalDate.now());
+            return response("Your current BMI is " + value(analytics, "bmi") + " (" + value(analytics, "bmiCategory") + ").",
+                    "Open Profile", "View dashboard");
+        }
+        if (message.contains("calorie")) {
+            Map<String, Object> analytics = getMap("lb://PROGRESS-SERVICE/analytics/user/{userId}/daily?date={date}",
+                    authorizationHeader, userId, LocalDate.now());
+            double consumed = number(analytics.get("totalCaloriesConsumed"));
+            double remaining = Math.max(0, 2000 - consumed);
+            return response("You have consumed " + Math.round(consumed) + " calories today. Estimated remaining intake is "
+                    + Math.round(remaining) + " calories against a 2000 calorie planning target.", "Open Diet Log", "View weekly trend");
+        }
+        if (message.contains("membership") || message.contains("expire")) {
+            Map<String, Object> status = getMap("lb://AUTH-SERVICE/auth/membership/status/{userId}", authorizationHeader, userId);
+            return response("Membership status is " + value(status, "status") + ". Expiry date: "
+                    + value(status, "expiryDate") + ".", "Open Membership", "Renew plan");
+        }
+        if (message.contains("workout")) {
+            List<Map<String, Object>> workouts = getList("lb://WORKOUT-SERVICE/workouts/user/{userId}?date={date}",
+                    authorizationHeader, userId, LocalDate.now());
+            long pending = workouts.stream().filter(item -> !Boolean.TRUE.equals(item.get("completed"))).count();
+            return response("You have " + workouts.size() + " workout assignment(s) today, with " + pending
+                    + " pending completion.", "Open Workout Log", "Mark complete");
+        }
+        if (message.contains("diet")) {
+            List<Map<String, Object>> plans = getList("lb://DIET-SERVICE/diet/user/{userId}/plans?date={date}",
+                    authorizationHeader, userId, LocalDate.now());
+            return response("You have " + plans.size() + " diet plan item(s) assigned for today.",
+                    "Open Diet Log", "Mark diet complete");
+        }
+
+        return response("I can answer from your FitTrack Pro data about calories, BMI, workouts, diet, and membership.",
+                "What is my BMI?", "When does my membership expire?");
+    }
+
+    private ChatbotResponse response(String answer, String firstSuggestion, String secondSuggestion) {
+        return new ChatbotResponse(answer, List.of(firstSuggestion, secondSuggestion), LocalDateTime.now());
+    }
+
+    private Map<String, Object> getMap(String uri, String authorizationHeader, Object... uriVariables) {
+        return webClientBuilder.build().get()
+                .uri(uri, uriVariables)
+                .header(HttpHeaders.AUTHORIZATION, authorizationHeader)
+                .retrieve()
+                .bodyToMono(new ParameterizedTypeReference<Map<String, Object>>() {
+                })
+                .blockOptional()
+                .orElseGet(Map::of);
+    }
+
+    private List<Map<String, Object>> getList(String uri, String authorizationHeader, Object... uriVariables) {
+        return webClientBuilder.build().get()
+                .uri(uri, uriVariables)
+                .header(HttpHeaders.AUTHORIZATION, authorizationHeader)
+                .retrieve()
+                .bodyToMono(new ParameterizedTypeReference<List<Map<String, Object>>>() {
+                })
+                .blockOptional()
+                .orElseGet(List::of);
+    }
+
+    private String value(Map<String, Object> map, String key) {
+        Object value = map.get(key);
+        return value == null ? "unavailable" : String.valueOf(value);
+    }
+
+    private double number(Object value) {
+        if (value instanceof Number number) {
+            return number.doubleValue();
+        }
+        try {
+            return Double.parseDouble(String.valueOf(value));
+        } catch (RuntimeException error) {
+            return 0D;
+        }
     }
 }

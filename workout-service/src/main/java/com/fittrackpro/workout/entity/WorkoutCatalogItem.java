@@ -23,6 +23,10 @@ public class WorkoutCatalogItem {
     private Integer estimatedCaloriesBurned;
     private String difficulty;
     private String equipmentNeeded;
+    private Integer defaultSets;
+    private String defaultReps;
+    private Integer durationMinutes;
+    private String description;
 
     public WorkoutCatalogItem() {
         // Required by JPA.
@@ -36,6 +40,17 @@ public class WorkoutCatalogItem {
         this.estimatedCaloriesBurned = estimatedCaloriesBurned;
         this.difficulty = difficulty;
         this.equipmentNeeded = equipmentNeeded;
+    }
+
+    @SuppressWarnings("java:S107")
+    public WorkoutCatalogItem(String workoutName, String category, String mainMuscleTarget,
+                              Integer estimatedCaloriesBurned, String difficulty, String equipmentNeeded,
+                              Integer defaultSets, String defaultReps, Integer durationMinutes, String description) {
+        this(workoutName, category, mainMuscleTarget, estimatedCaloriesBurned, difficulty, equipmentNeeded);
+        this.defaultSets = defaultSets;
+        this.defaultReps = defaultReps;
+        this.durationMinutes = durationMinutes;
+        this.description = description;
     }
 
     public Long getId() {
@@ -88,5 +103,37 @@ public class WorkoutCatalogItem {
 
     public void setEquipmentNeeded(String equipmentNeeded) {
         this.equipmentNeeded = equipmentNeeded;
+    }
+
+    public Integer getDefaultSets() {
+        return defaultSets;
+    }
+
+    public void setDefaultSets(Integer defaultSets) {
+        this.defaultSets = defaultSets;
+    }
+
+    public String getDefaultReps() {
+        return defaultReps;
+    }
+
+    public void setDefaultReps(String defaultReps) {
+        this.defaultReps = defaultReps;
+    }
+
+    public Integer getDurationMinutes() {
+        return durationMinutes;
+    }
+
+    public void setDurationMinutes(Integer durationMinutes) {
+        this.durationMinutes = durationMinutes;
+    }
+
+    public String getDescription() {
+        return description;
+    }
+
+    public void setDescription(String description) {
+        this.description = description;
     }
 }

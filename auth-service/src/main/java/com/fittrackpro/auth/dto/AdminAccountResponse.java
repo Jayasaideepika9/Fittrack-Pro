@@ -11,6 +11,9 @@ public class AdminAccountResponse {
     private String trainerCode;
     private String gymName;
     private String gymCode;
+    private Integer experienceYears;
+    private String specialization;
+    private Double rating;
 
     public AdminAccountResponse(Long id, String name, String email, Role role, String trainerCode) {
         this(id, name, email, role, trainerCode, null, null);
@@ -18,6 +21,12 @@ public class AdminAccountResponse {
 
     public AdminAccountResponse(Long id, String name, String email, Role role, String trainerCode,
                                 String gymName, String gymCode) {
+        this(id, name, email, role, trainerCode, gymName, gymCode, null, null, null);
+    }
+
+    public AdminAccountResponse(Long id, String name, String email, Role role, String trainerCode,
+                                String gymName, String gymCode, Integer experienceYears,
+                                String specialization, Double rating) {
         this.id = id;
         this.name = name;
         this.email = email;
@@ -25,6 +34,9 @@ public class AdminAccountResponse {
         this.trainerCode = trainerCode;
         this.gymName = gymName;
         this.gymCode = gymCode;
+        this.experienceYears = experienceYears;
+        this.specialization = specialization;
+        this.rating = rating;
     }
 
     public Long getId() {
@@ -53,5 +65,17 @@ public class AdminAccountResponse {
 
     public String getGymCode() {
         return gymCode;
+    }
+
+    public Integer getExperienceYears() {
+        return experienceYears;
+    }
+
+    public String getSpecialization() {
+        return specialization;
+    }
+
+    public Double getRating() {
+        return rating;
     }
 }

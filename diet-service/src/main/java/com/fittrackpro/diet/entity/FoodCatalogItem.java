@@ -24,6 +24,10 @@ public class FoodCatalogItem {
     private String servingUnit;
     private String quantityReference;
     private String aliases;
+    private String category;
+    private Double carbsPerUnit;
+    private Double fatPerUnit;
+    private Double fiberPerUnit;
 
     public FoodCatalogItem() {
         // Required by JPA.
@@ -38,6 +42,17 @@ public class FoodCatalogItem {
         this.servingUnit = servingUnit;
         this.quantityReference = quantityReference;
         this.aliases = aliases;
+    }
+
+    @SuppressWarnings("java:S107")
+    public FoodCatalogItem(String foodName, Double caloriesPerUnit, Double proteinPerUnit,
+                           String quantityHint, String servingUnit, String quantityReference, String aliases,
+                           String category, Double carbsPerUnit, Double fatPerUnit, Double fiberPerUnit) {
+        this(foodName, caloriesPerUnit, proteinPerUnit, quantityHint, servingUnit, quantityReference, aliases);
+        this.category = category;
+        this.carbsPerUnit = carbsPerUnit;
+        this.fatPerUnit = fatPerUnit;
+        this.fiberPerUnit = fiberPerUnit;
     }
 
     public Long getId() {
@@ -98,5 +113,37 @@ public class FoodCatalogItem {
 
     public void setAliases(String aliases) {
         this.aliases = aliases;
+    }
+
+    public String getCategory() {
+        return category;
+    }
+
+    public void setCategory(String category) {
+        this.category = category;
+    }
+
+    public Double getCarbsPerUnit() {
+        return carbsPerUnit;
+    }
+
+    public void setCarbsPerUnit(Double carbsPerUnit) {
+        this.carbsPerUnit = carbsPerUnit;
+    }
+
+    public Double getFatPerUnit() {
+        return fatPerUnit;
+    }
+
+    public void setFatPerUnit(Double fatPerUnit) {
+        this.fatPerUnit = fatPerUnit;
+    }
+
+    public Double getFiberPerUnit() {
+        return fiberPerUnit;
+    }
+
+    public void setFiberPerUnit(Double fiberPerUnit) {
+        this.fiberPerUnit = fiberPerUnit;
     }
 }

@@ -29,10 +29,14 @@ const emptyAuthForm = {
   personalUse: true,
   trainerCode: "",
   gymCode: "",
+  membershipPlanId: "",
   age: "",
   height: "",
   weight: "",
-  fitnessGoal: ""
+  fitnessGoal: "",
+  experienceYears: "",
+  specialization: "",
+  rating: ""
 };
 
 const emptyProfileForm = {
@@ -53,11 +57,6 @@ const emptyProfileForm = {
 const emptyDietForm = {
   foodName: "",
   quantity: "",
-  date: today
-};
-
-const emptyStepGoalForm = {
-  stepGoal: "",
   date: today
 };
 
@@ -93,12 +92,29 @@ const emptyAdminAccountForm = {
   name: "",
   email: "",
   password: "",
-  role: "USER"
+  role: "USER",
+  gymCode: "",
+  experienceYears: "",
+  specialization: "",
+  rating: ""
 };
 
 const emptyAdminGymForm = {
   gymName: "",
-  gymCode: ""
+  gymCode: "",
+  address: "",
+  contact: "",
+  description: "",
+  facilities: "",
+  active: true
+};
+
+const emptyMembershipPlanForm = {
+  id: "",
+  name: "",
+  amount: "",
+  durationMonths: "",
+  active: true
 };
 
 const emptySupportForm = {
@@ -123,12 +139,14 @@ function App() {
   const [gymOptions, setGymOptions] = useState([]);
   const [adminAccounts, setAdminAccounts] = useState([]);
   const [adminGyms, setAdminGyms] = useState([]);
+  const [membershipPlans, setMembershipPlans] = useState([]);
+  const [adminMembershipPlans, setAdminMembershipPlans] = useState([]);
+  const [membershipStatus, setMembershipStatus] = useState(null);
   const [supportQueries, setSupportQueries] = useState([]);
   const [profile, setProfile] = useState(null);
   const [dailyAnalytics, setDailyAnalytics] = useState(null);
   const [weeklyAnalytics, setWeeklyAnalytics] = useState(null);
   const [workouts, setWorkouts] = useState([]);
-  const [stepGoals, setStepGoals] = useState([]);
   const [dietPlans, setDietPlans] = useState([]);
   const [dietPlanCompletions, setDietPlanCompletions] = useState([]);
   const [selectedWorkoutId, setSelectedWorkoutId] = useState("");
@@ -139,10 +157,10 @@ function App() {
   const [authForm, setAuthForm] = useState(emptyAuthForm);
   const [adminAccountForm, setAdminAccountForm] = useState(emptyAdminAccountForm);
   const [adminGymForm, setAdminGymForm] = useState(emptyAdminGymForm);
+  const [membershipPlanForm, setMembershipPlanForm] = useState(emptyMembershipPlanForm);
   const [forgotPasswordForm, setForgotPasswordForm] = useState(emptyForgotPasswordForm);
   const [profileForm, setProfileForm] = useState(emptyProfileForm);
   const [dietForm, setDietForm] = useState(emptyDietForm);
-  const [stepGoalForm, setStepGoalForm] = useState(emptyStepGoalForm);
   const [dietLookup, setDietLookup] = useState(null);
   const [workoutPlanForm, setWorkoutPlanForm] = useState(emptyWorkoutPlanForm);
   const [dietPlanForm, setDietPlanForm] = useState(emptyDietPlanForm);
@@ -161,6 +179,7 @@ function App() {
   useEffect(() => {
     fetchTrainerOptions();
     fetchGymOptions();
+    fetchMembershipPlans();
   }, []);
 
   useEffect(() => {
@@ -171,7 +190,6 @@ function App() {
 
   useEffect(() => {
     setDietForm((current) => ({ ...current, date: selectedDate }));
-    setStepGoalForm((current) => ({ ...current, date: selectedDate }));
     setWorkoutPlanForm((current) => ({ ...current, assignedDate: selectedDate }));
     setDietPlanForm((current) => ({ ...current, assignedDate: selectedDate }));
   }, [selectedDate]);
@@ -192,6 +210,7 @@ function App() {
       fetchAssignedUsers(session.id);
     } else {
       setViewedUserId(String(session.id));
+      fetchMembershipStatus(session.id);
     }
   }, [session]);
 
@@ -212,7 +231,7 @@ function App() {
       { key: "notifications", label: "Notifications" }
     ];
     if (session?.role === "USER") {
-      base.splice(4, 0, { key: "step-goals", label: "Step Goals" });
+      base.splice(2, 0, { key: "membership", label: "Membership" });
     }
     if (session?.role === "TRAINER") {
       base.push({ key: "trainer-center", label: "Trainer Center" });
@@ -229,7 +248,6 @@ function App() {
   const weeklyProgress = weeklyAnalytics?.progress ?? [];
   const viewedUser = users.find((item) => String(item.id) === String(viewedUserId));
   const isOwnDashboard = session?.id && String(session.id) === String(viewedUserId);
-  const currentStepGoal = stepGoals.find((goal) => goal.date === selectedDate);
   const completedDietPlanIds = useMemo(() => new Set(
     dietPlanCompletions
       .filter((completion) => completion.completed && completion.date === selectedDate)
@@ -418,6 +436,29 @@ function App() {
     }
   }
 
+  async function fetchMembershipPlans() {
+    try {
+      const response = await fetchWithRetry(`${API_BASE}/auth/membership-plans`, {}, 1);
+      if (response.ok) {
+        setMembershipPlans(await response.json());
+      }
+    } catch (_error) {
+      setMembershipPlans([]);
+    }
+  }
+
+  async function fetchMembershipStatus(userId) {
+    try {
+      const statusData = await api(`/auth/membership/status/${userId}`);
+      setMembershipStatus(statusData);
+      if (statusData?.gymMember && !statusData?.active) {
+        setCurrentSection("membership");
+      }
+    } catch (_error) {
+      setMembershipStatus(null);
+    }
+  }
+
   async function loadCatalogs() {
     const [foodCatalogResult, workoutCatalogResult] = await Promise.allSettled([
       api("/diet/nutrition/catalog"),
@@ -430,12 +471,15 @@ function App() {
 
   async function fetchAdminAccounts() {
     try {
-      const [accountsData, gymsData] = await Promise.all([
+      const [accountsData, gymsData, membershipPlanData] = await Promise.all([
         api("/auth/admin/accounts"),
-        api("/auth/admin/gyms")
+        api("/auth/admin/gyms"),
+        api("/auth/admin/membership-plans")
       ]);
       setAdminAccounts(accountsData);
       setAdminGyms(gymsData);
+      setAdminMembershipPlans(membershipPlanData);
+      setMembershipPlans(membershipPlanData.filter((plan) => plan.active));
       setGymOptions(gymsData);
       try {
         setSupportQueries(await notificationApi("/notifications/support-queries"));
@@ -451,7 +495,7 @@ function App() {
     setLoading(true);
     try {
       const weekStart = computeWeekStart(date);
-      const [profileData, dailyData, weeklyData, dailyDietData, weeklyDietData, workoutData, activityData, dietPlanData,
+      const [profileData, dailyData, weeklyData, dailyDietData, weeklyDietData, workoutData, dietPlanData,
         dietPlanCompletionData] = await Promise.all([
         api(`/users/${userId}`),
         api(`/analytics/user/${userId}/daily?date=${date}`),
@@ -459,7 +503,6 @@ function App() {
         api(`/diet/user/${userId}/totalCalories?date=${date}`),
         api(`/diet/user/${userId}/weekly?startDate=${weekStart}&endDate=${addDays(weekStart, 6)}`),
         api(`/workouts/user/${userId}?date=${date}`),
-        api(`/activity/user/${userId}`),
         api(`/diet/user/${userId}/plans?date=${date}`),
         api(`/diet/user/${userId}/plan-completions`)
       ]);
@@ -483,7 +526,6 @@ function App() {
       setWeeklyAnalytics(mergeWeeklyDietTotals(weeklyData, weeklyDietData));
       setWorkouts(workoutData);
       setSelectedWorkoutId(workoutData.length > 0 ? String(workoutData[0].id) : "");
-      setStepGoals(activityData);
       setDietPlans(dietPlanData);
       setDietPlanCompletions(dietPlanCompletionData);
       await loadCatalogs();
@@ -531,10 +573,14 @@ function App() {
               personalUse: authForm.role === "USER" ? authForm.personalUse : true,
               trainerCode: authForm.role === "USER" && !authForm.personalUse ? authForm.trainerCode : null,
               gymCode: authForm.role === "TRAINER" || (authForm.role === "USER" && !authForm.personalUse) ? authForm.gymCode : null,
+              membershipPlanId: authForm.role === "USER" && !authForm.personalUse ? Number(authForm.membershipPlanId) : null,
               age: authForm.role === "USER" ? numberOrNull(authForm.age) : null,
               height: authForm.role === "USER" ? numberOrNull(authForm.height) : null,
               weight: authForm.role === "USER" ? numberOrNull(authForm.weight) : null,
-              fitnessGoal: authForm.role === "USER" ? authForm.fitnessGoal : null
+              fitnessGoal: authForm.role === "USER" ? authForm.fitnessGoal : null,
+              experienceYears: authForm.role === "TRAINER" ? numberOrNull(authForm.experienceYears) : null,
+              specialization: authForm.role === "TRAINER" ? authForm.specialization : null,
+              rating: authForm.role === "TRAINER" ? numberOrNull(authForm.rating) : null
             };
 
       const result = await fetch(`${API_BASE}${path}`, {
@@ -549,6 +595,9 @@ function App() {
       });
 
       setSession(result);
+      if (authMode === "register" && result.role === "USER" && !authForm.personalUse) {
+        await activateMembership(result.id, authForm.membershipPlanId);
+      }
       const nextSection = sectionForRole(result.role);
       setCurrentSection(nextSection);
       pushRoleRoute(result.role);
@@ -570,6 +619,64 @@ function App() {
     }
   }
 
+  async function activateMembership(userId, membershipPlanId) {
+    if (!membershipPlanId) {
+      throw new Error("Choose a membership plan to continue as a gym member.");
+    }
+    const orderResponse = await fetch(`${API_BASE}/auth/payments/razorpay/order`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ userId, membershipPlanId: Number(membershipPlanId) })
+    }).then(async (response) => {
+      if (!response.ok) {
+        throw new Error(await buildErrorMessage(response));
+      }
+      return response.json();
+    });
+
+    const verifyPayload = await resolveRazorpayPayment(orderResponse);
+    const statusResponse = await fetch(`${API_BASE}/auth/payments/razorpay/verify`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(verifyPayload)
+    }).then(async (response) => {
+      if (!response.ok) {
+        throw new Error(await buildErrorMessage(response));
+      }
+      return response.json();
+    });
+    setMembershipStatus(statusResponse);
+  }
+
+  function resolveRazorpayPayment(order) {
+    if (!window.Razorpay) {
+      return Promise.resolve({
+        orderId: order.orderId,
+        paymentId: `pay_demo_${Date.now()}`,
+        signature: "demo_signature"
+      });
+    }
+    return new Promise((resolve, reject) => {
+      const checkout = new window.Razorpay({
+        key: import.meta.env.VITE_RAZORPAY_KEY_ID || "rzp_test_local",
+        amount: order.amount,
+        currency: order.currency,
+        name: "FitTrack Pro",
+        description: "Gym membership activation",
+        order_id: order.orderId,
+        handler: (response) => resolve({
+          orderId: response.razorpay_order_id,
+          paymentId: response.razorpay_payment_id,
+          signature: response.razorpay_signature
+        }),
+        modal: {
+          ondismiss: () => reject(new Error("Payment cancelled. You can retry from membership renewal."))
+        }
+      });
+      checkout.open();
+    });
+  }
+
   async function handleAdminAccountSave(event) {
     event.preventDefault();
     try {
@@ -578,7 +685,10 @@ function App() {
         email: adminAccountForm.email,
         role: adminAccountForm.role,
         password: adminAccountForm.password || null,
-        gymCode: adminAccountForm.role === "TRAINER" ? adminAccountForm.gymCode : null
+        gymCode: adminAccountForm.role === "TRAINER" ? adminAccountForm.gymCode : null,
+        experienceYears: adminAccountForm.role === "TRAINER" ? numberOrNull(adminAccountForm.experienceYears) : null,
+        specialization: adminAccountForm.role === "TRAINER" ? adminAccountForm.specialization : null,
+        rating: adminAccountForm.role === "TRAINER" ? numberOrNull(adminAccountForm.rating) : null
       };
       const isEdit = Boolean(adminAccountForm.id);
       await api(`/auth/admin/accounts${isEdit ? `/${adminAccountForm.id}` : ""}`, {
@@ -601,7 +711,12 @@ function App() {
         method: isEdit ? "PUT" : "POST",
         body: JSON.stringify({
           gymName: adminGymForm.gymName,
-          gymCode: adminGymForm.gymCode
+          gymCode: adminGymForm.gymCode,
+          address: adminGymForm.address,
+          contact: adminGymForm.contact,
+          description: adminGymForm.description,
+          facilities: adminGymForm.facilities,
+          active: adminGymForm.active !== false
         })
       });
       setAdminGymForm(emptyAdminGymForm);
@@ -617,6 +732,47 @@ function App() {
       await api(`/auth/admin/gyms/${gymCode}`, { method: "DELETE" });
       await fetchAdminAccounts();
       showStatus("Gym deleted successfully.", "success");
+    } catch (error) {
+      showStatus(error.message, "error");
+    }
+  }
+
+  async function handleMembershipPlanSave(event) {
+    event.preventDefault();
+    try {
+      const isEdit = Boolean(membershipPlanForm.id);
+      await api(`/auth/admin/membership-plans${isEdit ? `/${membershipPlanForm.id}` : ""}`, {
+        method: isEdit ? "PUT" : "POST",
+        body: JSON.stringify({
+          name: membershipPlanForm.name,
+          amount: Number(membershipPlanForm.amount),
+          durationMonths: Number(membershipPlanForm.durationMonths),
+          active: membershipPlanForm.active !== false
+        })
+      });
+      setMembershipPlanForm(emptyMembershipPlanForm);
+      await fetchAdminAccounts();
+      showStatus("Membership plan saved.", "success");
+    } catch (error) {
+      showStatus(error.message, "error");
+    }
+  }
+
+  async function handleMembershipPlanDelete(planId) {
+    try {
+      await api(`/auth/admin/membership-plans/${planId}`, { method: "DELETE" });
+      await fetchAdminAccounts();
+      showStatus("Membership plan deleted.", "success");
+    } catch (error) {
+      showStatus(error.message, "error");
+    }
+  }
+
+  async function handleMembershipRenew(planId) {
+    try {
+      await activateMembership(session.id, planId);
+      await fetchMembershipStatus(session.id);
+      showStatus("Membership activated successfully.", "success");
     } catch (error) {
       showStatus(error.message, "error");
     }
@@ -737,7 +893,7 @@ function App() {
           : selectedFood.caloriesPerUnit)
         : current.targetCalories,
       description: selectedFood
-        ? `${selectedFood.quantityReference}; ${selectedFood.quantityHint}`
+        ? `${selectedFood.category || "Food"}; ${selectedFood.quantityReference}; ${selectedFood.quantityHint}`
         : current.description
     }));
   }
@@ -748,12 +904,14 @@ function App() {
       ...current,
       workoutName,
       description: selectedWorkout
-        ? `${selectedWorkout.category} - ${selectedWorkout.mainMuscleTarget}; equipment: ${selectedWorkout.equipmentNeeded}`
+        ? selectedWorkout.description || `${selectedWorkout.category} - ${selectedWorkout.mainMuscleTarget}; equipment: ${selectedWorkout.equipmentNeeded}`
         : current.description,
-      duration: current.duration || "30",
+      duration: selectedWorkout?.durationMinutes || current.duration || "30",
       difficulty: selectedWorkout ? normalizeDifficulty(selectedWorkout.difficulty) : current.difficulty,
       category: selectedWorkout?.category || "",
-      mainMuscleTarget: selectedWorkout?.mainMuscleTarget || "",
+      mainMuscleTarget: selectedWorkout?.defaultSets && selectedWorkout?.defaultReps
+        ? `${selectedWorkout.defaultSets} x ${selectedWorkout.defaultReps}`
+        : selectedWorkout?.mainMuscleTarget || "",
       estimatedCaloriesBurned: selectedWorkout?.caloriesBurnedPer30Minutes || "",
       equipmentNeeded: selectedWorkout?.equipmentNeeded || ""
     }));
@@ -812,74 +970,6 @@ function App() {
         })
       });
       showStatus("Workout marked as completed.", "success");
-      await loadDashboard(viewedUserId, selectedDate);
-    } catch (error) {
-      showStatus(error.message, "error");
-    }
-  }
-
-  async function handleStepGoal(event) {
-    event.preventDefault();
-    try {
-      await api("/activity/entries", {
-        method: "POST",
-        body: JSON.stringify({
-          userId: Number(viewedUserId),
-          stepGoal: Number(stepGoalForm.stepGoal),
-          stepGoalCompleted: false,
-          caloriesBurned: 0,
-          date: stepGoalForm.date
-        })
-      });
-      await notifyMany([
-        {
-          userId: Number(viewedUserId),
-          title: "Step goal set",
-          message: `Step goal set to ${formatNumber(stepGoalForm.stepGoal)} for ${stepGoalForm.date}.`,
-          type: "STEP_GOAL"
-        },
-        profile?.assignedTrainerId && {
-          userId: profile.assignedTrainerId,
-          title: "Member step goal set",
-          message: `${profile?.name || "A member"} set a step goal for ${stepGoalForm.date}.`,
-          type: "TRAINER_STEP_GOAL"
-        }
-      ]);
-      setStepGoalForm({ ...emptyStepGoalForm, date: selectedDate });
-      showStatus("Step goal saved.", "success");
-      await loadDashboard(viewedUserId, selectedDate);
-    } catch (error) {
-      showStatus(error.message, "error");
-    }
-  }
-
-  async function markStepGoalComplete(goal) {
-    try {
-      await api("/activity/entries", {
-        method: "POST",
-        body: JSON.stringify({
-          userId: Number(viewedUserId),
-          stepGoal: Number(goal.stepGoal || 0),
-          stepGoalCompleted: true,
-          caloriesBurned: calculateStepCalories(goal.stepGoal),
-          date: goal.date
-        })
-      });
-      await notifyMany([
-        {
-          userId: Number(viewedUserId),
-          title: "Step goal completed",
-          message: `Step goal completed for ${goal.date}.`,
-          type: "STEP_GOAL"
-        },
-        profile?.assignedTrainerId && {
-          userId: profile.assignedTrainerId,
-          title: "Member step goal completed",
-          message: `${profile?.name || "A member"} completed a step goal.`,
-          type: "TRAINER_STEP_GOAL"
-        }
-      ]);
-      showStatus("Step goal marked complete.", "success");
       await loadDashboard(viewedUserId, selectedDate);
     } catch (error) {
       showStatus(error.message, "error");
@@ -1024,7 +1114,8 @@ function App() {
         body: JSON.stringify({
           message,
           section: currentSection,
-          role: session?.role
+          role: session?.role,
+          userId: Number(viewedUserId || session?.id)
         }),
         retries: 2
       });
@@ -1060,7 +1151,6 @@ function App() {
     setDailyAnalytics(null);
     setWeeklyAnalytics(null);
     setWorkouts([]);
-    setStepGoals([]);
     setDietPlans([]);
     setDietPlanCompletions([]);
     setSelectedWorkoutId("");
@@ -1069,7 +1159,6 @@ function App() {
     setDietLookup(null);
     setProfileForm(emptyProfileForm);
     setDietForm(emptyDietForm);
-    setStepGoalForm(emptyStepGoalForm);
     setWorkoutPlanForm(emptyWorkoutPlanForm);
     setDietPlanForm(emptyDietPlanForm);
     setSupportForm(emptySupportForm);
@@ -1218,12 +1307,27 @@ function App() {
                             <option value="">{authForm.gymCode ? "Select trainer" : "Select gym first"}</option>
                             {filteredTrainerOptions.map((trainer) => (
                               <option key={trainer.id} value={trainer.trainerCode}>
-                                {trainer.name} - {trainer.trainerCode}
+                                {trainer.name} - {trainer.specialization || "General Fitness"} - {trainer.experienceYears || 0} yrs - {trainer.rating || 4.5} rating
                               </option>
                             ))}
                             {authForm.gymCode && filteredTrainerOptions.length === 0 && (
                               <option value="" disabled>No trainers in selected gym</option>
                             )}
+                          </select>
+                        </label>
+                        <label>
+                          Membership plan
+                          <select
+                            value={authForm.membershipPlanId}
+                            onChange={(event) => setAuthForm({ ...authForm, membershipPlanId: event.target.value })}
+                            required
+                          >
+                            <option value="">Select plan</option>
+                            {membershipPlans.map((plan) => (
+                              <option key={plan.id} value={plan.id}>
+                                {plan.name} - Rs.{plan.amount} - {plan.durationMonths} month(s)
+                              </option>
+                            ))}
                           </select>
                         </label>
                         <div className="desktop-form-spacer" aria-hidden="true" />
@@ -1253,21 +1357,35 @@ function App() {
                   </>
                 )}
                 {authForm.role === "TRAINER" && (
-                  <label className="full-span">
-                    Gym
-                    <select
-                      value={authForm.gymCode}
-                      onChange={(event) => setAuthForm({ ...authForm, gymCode: event.target.value })}
-                      required
-                    >
-                      <option value="">Select gym</option>
-                      {gymOptions.map((gym) => (
-                        <option key={gym.gymCode} value={gym.gymCode}>
-                          {gym.gymName} - {gym.gymCode}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
+                  <>
+                    <label>
+                      Gym
+                      <select
+                        value={authForm.gymCode}
+                        onChange={(event) => setAuthForm({ ...authForm, gymCode: event.target.value })}
+                        required
+                      >
+                        <option value="">Select gym</option>
+                        {gymOptions.map((gym) => (
+                          <option key={gym.gymCode} value={gym.gymCode}>
+                            {gym.gymName} - {gym.gymCode}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <label>
+                      Experience years
+                      <input value={authForm.experienceYears} onChange={(event) => setAuthForm({ ...authForm, experienceYears: event.target.value })} />
+                    </label>
+                    <label>
+                      Specialization
+                      <input value={authForm.specialization} onChange={(event) => setAuthForm({ ...authForm, specialization: event.target.value })} />
+                    </label>
+                    <label>
+                      Rating
+                      <input value={authForm.rating} onChange={(event) => setAuthForm({ ...authForm, rating: event.target.value })} placeholder="4.5" />
+                    </label>
+                  </>
                 )}
               </>
             )}
@@ -1355,7 +1473,7 @@ function App() {
                 ? "Manage FitTrack Pro users and trainers."
                 : session.role === "TRAINER"
                 ? `Viewing ${viewedUser ? viewedUser.name : "member"} for ${selectedDate}.`
-                : "Track your day, update your profile, and keep activity synced."}
+                : "Track your day, update your profile, and keep progress synced."}
             </p>
           </div>
 
@@ -1393,9 +1511,7 @@ function App() {
             weeklyProgress={weeklyProgress}
             session={session}
             viewedUser={viewedUser}
-            currentStepGoal={currentStepGoal}
             workouts={workouts}
-            stepGoals={stepGoals}
           />
         )}
 
@@ -1416,6 +1532,29 @@ function App() {
                     required
                   />
                 </label>
+                <label>
+                  Address
+                  <input value={adminGymForm.address || ""} onChange={(event) => setAdminGymForm({ ...adminGymForm, address: event.target.value })} />
+                </label>
+                <label>
+                  Contact
+                  <input value={adminGymForm.contact || ""} onChange={(event) => setAdminGymForm({ ...adminGymForm, contact: event.target.value })} />
+                </label>
+                <label className="full-span">
+                  Facilities
+                  <input value={adminGymForm.facilities || ""} onChange={(event) => setAdminGymForm({ ...adminGymForm, facilities: event.target.value })} />
+                </label>
+                <label className="full-span">
+                  Description
+                  <input value={adminGymForm.description || ""} onChange={(event) => setAdminGymForm({ ...adminGymForm, description: event.target.value })} />
+                </label>
+                <label>
+                  Active
+                  <select value={adminGymForm.active === false ? "false" : "true"} onChange={(event) => setAdminGymForm({ ...adminGymForm, active: event.target.value === "true" })}>
+                    <option value="true">Enabled</option>
+                    <option value="false">Disabled</option>
+                  </select>
+                </label>
                 <button className="primary-action full-span" type="submit">
                   {adminGymForm.lockedCode ? "Update gym" : "Register gym"}
                 </button>
@@ -1430,13 +1569,65 @@ function App() {
                   <article key={gym.gymCode} className="list-card">
                     <div>
                       <h3>{gym.gymName}</h3>
-                      <p>{gym.gymCode}</p>
+                      <p>{gym.gymCode} - {gym.active === false ? "Disabled" : "Active"}</p>
+                      {gym.address && <p>{gym.address}</p>}
+                      {gym.facilities && <p>{gym.facilities}</p>}
                     </div>
                     <div className="list-meta">
                       <button className="inline-action" type="button" onClick={() => setAdminGymForm({ ...gym, lockedCode: gym.gymCode })}>
                         Edit
                       </button>
                       <button className="inline-action danger" type="button" onClick={() => handleAdminGymDelete(gym.gymCode)}>
+                        Delete
+                      </button>
+                    </div>
+                  </article>
+                ))}
+              </div>
+            </SectionPanel>
+
+            <SectionPanel title="Membership plans" subtitle="Create, update, enable, disable, and remove gym membership plans">
+              <form className="form-grid" onSubmit={handleMembershipPlanSave}>
+                <label>
+                  Plan name
+                  <input value={membershipPlanForm.name} onChange={(event) => setMembershipPlanForm({ ...membershipPlanForm, name: event.target.value })} required />
+                </label>
+                <label>
+                  Amount (Rs.)
+                  <input type="number" min="1" value={membershipPlanForm.amount} onChange={(event) => setMembershipPlanForm({ ...membershipPlanForm, amount: event.target.value })} required />
+                </label>
+                <label>
+                  Duration months
+                  <input type="number" min="1" value={membershipPlanForm.durationMonths} onChange={(event) => setMembershipPlanForm({ ...membershipPlanForm, durationMonths: event.target.value })} required />
+                </label>
+                <label>
+                  Status
+                  <select value={membershipPlanForm.active === false ? "false" : "true"} onChange={(event) => setMembershipPlanForm({ ...membershipPlanForm, active: event.target.value === "true" })}>
+                    <option value="true">Enabled</option>
+                    <option value="false">Disabled</option>
+                  </select>
+                </label>
+                <button className="primary-action full-span" type="submit">
+                  {membershipPlanForm.id ? "Update plan" : "Create plan"}
+                </button>
+                {membershipPlanForm.id && (
+                  <button className="ghost-action full-span" type="button" onClick={() => setMembershipPlanForm(emptyMembershipPlanForm)}>
+                    Cancel plan edit
+                  </button>
+                )}
+              </form>
+              <div className="list-stack compact admin-list-space">
+                {adminMembershipPlans.map((plan) => (
+                  <article key={plan.id} className="list-card">
+                    <div>
+                      <h3>{plan.name}</h3>
+                      <p>Rs.{plan.amount} - {plan.durationMonths} month(s) - {plan.active ? "Enabled" : "Disabled"}</p>
+                    </div>
+                    <div className="list-meta">
+                      <button className="inline-action" type="button" onClick={() => setMembershipPlanForm(plan)}>
+                        Edit
+                      </button>
+                      <button className="inline-action danger" type="button" onClick={() => handleMembershipPlanDelete(plan.id)}>
                         Delete
                       </button>
                     </div>
@@ -1463,17 +1654,31 @@ function App() {
                   </select>
                 </label>
                 {adminAccountForm.role === "TRAINER" && (
-                  <label>
-                    Gym
-                    <select value={adminAccountForm.gymCode || ""} onChange={(event) => setAdminAccountForm({ ...adminAccountForm, gymCode: event.target.value })} required>
-                      <option value="">Select gym</option>
-                      {adminGyms.map((gym) => (
-                        <option key={gym.gymCode} value={gym.gymCode}>
-                          {gym.gymName} - {gym.gymCode}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
+                  <>
+                    <label>
+                      Gym
+                      <select value={adminAccountForm.gymCode || ""} onChange={(event) => setAdminAccountForm({ ...adminAccountForm, gymCode: event.target.value })} required>
+                        <option value="">Select gym</option>
+                        {adminGyms.map((gym) => (
+                          <option key={gym.gymCode} value={gym.gymCode}>
+                            {gym.gymName} - {gym.gymCode}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <label>
+                      Experience years
+                      <input value={adminAccountForm.experienceYears || ""} onChange={(event) => setAdminAccountForm({ ...adminAccountForm, experienceYears: event.target.value })} />
+                    </label>
+                    <label>
+                      Specialization
+                      <input value={adminAccountForm.specialization || ""} onChange={(event) => setAdminAccountForm({ ...adminAccountForm, specialization: event.target.value })} />
+                    </label>
+                    <label>
+                      Rating
+                      <input value={adminAccountForm.rating || ""} onChange={(event) => setAdminAccountForm({ ...adminAccountForm, rating: event.target.value })} />
+                    </label>
+                  </>
                 )}
                 <label>
                   Password
@@ -1505,6 +1710,7 @@ function App() {
                       <p>{account.email}</p>
                       {account.trainerCode && <p>Trainer code: {account.trainerCode}</p>}
                       {account.gymName && <p>Gym: {account.gymName} ({account.gymCode})</p>}
+                      {account.specialization && <p>{account.specialization} - {account.experienceYears || 0} yrs - {account.rating || 4.5} rating</p>}
                     </div>
                     <div className="list-meta">
                       <span>{account.role}</span>
@@ -1514,7 +1720,10 @@ function App() {
                         email: account.email,
                         password: "",
                         role: account.role,
-                        gymCode: account.gymCode || ""
+                        gymCode: account.gymCode || "",
+                        experienceYears: account.experienceYears || "",
+                        specialization: account.specialization || "",
+                        rating: account.rating || ""
                       })}>
                         Edit
                       </button>
@@ -1608,6 +1817,48 @@ function App() {
           </SectionPanel>
         )}
 
+        {currentSection === "membership" && session.role === "USER" && (
+          <div className="content-stack">
+            <SectionPanel title="Membership" subtitle="Personal users have free access; gym members can activate or renew a plan">
+              <div className="info-strip stacked">
+                <div>
+                  <span>Account type</span>
+                  <strong>{membershipStatus?.gymMember ? "Gym member" : "Personal Fitness"}</strong>
+                </div>
+                <div>
+                  <span>Status</span>
+                  <strong>{membershipStatus?.status || "PERSONAL"}</strong>
+                </div>
+                <div>
+                  <span>Membership</span>
+                  <strong>{membershipStatus?.membershipPlanName || "No paid plan"}</strong>
+                </div>
+                <div>
+                  <span>Expiry date</span>
+                  <strong>{membershipStatus?.expiryDate || "Not applicable"}</strong>
+                </div>
+              </div>
+            </SectionPanel>
+            <SectionPanel title={membershipStatus?.active === false ? "Renew membership" : "Membership plans"} subtitle="Choose a plan and complete Razorpay checkout">
+              <div className="list-stack compact">
+                {membershipPlans.map((plan) => (
+                  <article key={plan.id} className="list-card">
+                    <div>
+                      <h3>{plan.name}</h3>
+                      <p>Rs.{plan.amount} for {plan.durationMonths} month(s)</p>
+                    </div>
+                    <div className="list-meta">
+                      <button className="inline-action" type="button" onClick={() => handleMembershipRenew(plan.id)}>
+                        {membershipStatus?.active === false ? "Renew" : "Activate"}
+                      </button>
+                    </div>
+                  </article>
+                ))}
+              </div>
+            </SectionPanel>
+          </div>
+        )}
+
         {currentSection === "workouts" && (
           <div className="content-stack">
             {session.role === "TRAINER" && (
@@ -1682,6 +1933,10 @@ function App() {
                     <div>
                       <span>Suggested sets / duration</span>
                       <strong>{workoutPlanForm.mainMuscleTarget || "--"}</strong>
+                    </div>
+                    <div>
+                      <span>Equipment</span>
+                      <strong>{workoutPlanForm.equipmentNeeded || "--"}</strong>
                     </div>
                     <div>
                       <span>Calories burned</span>
@@ -1846,12 +2101,28 @@ function App() {
                   </div>
                   <div className="info-strip full-span">
                     <div>
+                      <span>Category</span>
+                      <strong>{dietLookup?.category || "--"}</strong>
+                    </div>
+                    <div>
                       <span>Calories / unit</span>
                       <strong>{formatNumber(dietLookup?.caloriesPerUnit)}</strong>
                     </div>
                     <div>
                       <span>Protein / unit</span>
                       <strong>{dietLookup?.proteinPerUnit ? `${dietLookup.proteinPerUnit.toFixed(3)} g` : "--"}</strong>
+                    </div>
+                    <div>
+                      <span>Carbs / unit</span>
+                      <strong>{dietLookup?.carbsPerUnit ? `${dietLookup.carbsPerUnit.toFixed(3)} g` : "--"}</strong>
+                    </div>
+                    <div>
+                      <span>Fat / unit</span>
+                      <strong>{dietLookup?.fatPerUnit ? `${dietLookup.fatPerUnit.toFixed(3)} g` : "--"}</strong>
+                    </div>
+                    <div>
+                      <span>Fiber / unit</span>
+                      <strong>{dietLookup?.fiberPerUnit ? `${dietLookup.fiberPerUnit.toFixed(3)} g` : "--"}</strong>
                     </div>
                     <div>
                       <span>Quantity guidance</span>
@@ -1893,59 +2164,6 @@ function App() {
                       </div>
                     </article>
                   ))}
-                </div>
-              )}
-            </SectionPanel>
-          </div>
-        )}
-
-        {currentSection === "step-goals" && session.role === "USER" && (
-          <div className="content-stack">
-            <SectionPanel title="Step goals" subtitle="Set a manual daily step-count goal and mark it complete when you finish">
-              <form className="form-grid" onSubmit={handleStepGoal}>
-                <label>
-                  Goal date
-                  <input type="date" value={stepGoalForm.date} onChange={(event) => setStepGoalForm({ ...stepGoalForm, date: event.target.value })} />
-                </label>
-                <label>
-                  Step-count goal
-                  <input
-                    type="number"
-                    min="1"
-                    value={stepGoalForm.stepGoal}
-                    onChange={(event) => setStepGoalForm({ ...stepGoalForm, stepGoal: event.target.value })}
-                    placeholder="Example: 10000"
-                    required
-                  />
-                </label>
-                <button className="primary-action" type="submit">Save step goal</button>
-              </form>
-            </SectionPanel>
-
-            <SectionPanel title="Your step goals" subtitle="Saved goals for your account">
-              {stepGoals.filter((goal) => goal.stepGoal).length === 0 ? (
-                <div className="empty-state">No step goals yet.</div>
-              ) : (
-                <div className="list-stack">
-                  {stepGoals
-                    .filter((goal) => goal.stepGoal)
-                    .sort((first, second) => String(second.date || "").localeCompare(String(first.date || "")))
-                    .map((goal) => (
-                      <article key={`${goal.date}-${goal.id}`} className="list-card">
-                        <div>
-                          <h3>{formatNumber(goal.stepGoal)} steps</h3>
-                          <p>{goal.date}</p>
-                        </div>
-                        <div className="list-meta">
-                          <span>{goal.stepGoalCompleted ? "Completed" : "Pending"}</span>
-                          {!goal.stepGoalCompleted && (
-                            <button className="inline-action" onClick={() => markStepGoalComplete(goal)}>
-                              Mark complete
-                            </button>
-                          )}
-                        </div>
-                      </article>
-                    ))}
                 </div>
               )}
             </SectionPanel>
@@ -2059,8 +2277,8 @@ function App() {
   );
 }
 
-function HomeSection({ dailyAnalytics, profile, weeklyProgress, session, viewedUser, currentStepGoal, workouts, stepGoals }) {
-  const chartData = buildWeeklyChartData(weeklyProgress, stepGoals);
+function HomeSection({ dailyAnalytics, profile, weeklyProgress, session, viewedUser, workouts }) {
+  const chartData = buildWeeklyChartData(weeklyProgress);
   const distributionData = buildWorkoutDistribution(workouts);
   const recentActivities = workouts.slice(0, 6).map((workout) => ({
     workout: workout.workoutName,
@@ -2068,20 +2286,8 @@ function HomeSection({ dailyAnalytics, profile, weeklyProgress, session, viewedU
     date: workout.assignedDate || "--",
     status: Number(dailyAnalytics?.workoutsCompleted || 0) > 0 ? "Completed" : "Pending"
   }));
-  const goalTarget = Number(dailyAnalytics?.totalStepGoal || currentStepGoal?.stepGoal || 10000);
-  const goalCompleted = Boolean(dailyAnalytics?.stepGoalCompleted || currentStepGoal?.stepGoalCompleted);
-  const displayedSteps = goalCompleted ? goalTarget : Math.min(goalTarget, Math.round(goalTarget * 0.72));
-  const goalPercent = goalTarget > 0 ? Math.min(100, Math.round((displayedSteps / goalTarget) * 100)) : 0;
-  const goalStatus = chartData.reduce((summary, item) => {
-    if (!item.stepGoal) {
-      summary.missed += 1;
-    } else if (item.stepGoalCompleted) {
-      summary.achieved += 1;
-    } else {
-      summary.pending += 1;
-    }
-    return summary;
-  }, { achieved: 0, pending: 0, missed: 0 });
+  const completionTotal = chartData.reduce((total, item) => total + Number(item.workoutsCompleted || 0), 0);
+  const weeklyCaloriesBurned = chartData.reduce((total, item) => total + Number(item.caloriesBurned || 0), 0);
 
   return (
     <div className="content-stack">
@@ -2097,9 +2303,9 @@ function HomeSection({ dailyAnalytics, profile, weeklyProgress, session, viewedU
           <MetricPanel title="Calories consumed" value={formatNumber(dailyAnalytics?.totalCaloriesConsumed)} suffix="" />
           <MetricPanel title="Protein intake" value={formatNumber(dailyAnalytics?.totalProteinConsumed)} suffix="g" />
           <MetricPanel title="Calories burned" value={formatNumber(dailyAnalytics?.totalCaloriesBurned)} suffix="" />
-          <MetricPanel title="Step goal" value={formatNumber(dailyAnalytics?.totalStepGoal || currentStepGoal?.stepGoal)} suffix={dailyAnalytics?.stepGoalCompleted || currentStepGoal?.stepGoalCompleted ? "done" : ""} />
           <MetricPanel title="BMI" value={profile?.bmi ? profile.bmi.toFixed(2) : "--"} suffix="" />
         </div>
+        <BmiGauge bmi={profile?.bmi} category={profile?.bmiCategory} />
         <div className="info-strip stacked">
           <div>
             <span>BMI category</span>
@@ -2122,7 +2328,7 @@ function HomeSection({ dailyAnalytics, profile, weeklyProgress, session, viewedU
 
       <SectionPanel
         title={session.role === "TRAINER" ? "Client Monitoring & Performance Analytics" : "Personal Fitness Analytics"}
-        subtitle={session.role === "TRAINER" ? "Dynamic performance view for the selected member" : "Last 7 days of calories, steps, workouts, and goals"}
+        subtitle={session.role === "TRAINER" ? "Dynamic performance view for the selected member" : "Last 7 days of calories, workouts, and body metrics"}
       >
         <div className="analytics-grid">
           <ChartCard title={session.role === "TRAINER" ? "Weekly Performance" : "Weekly Calories Burned"}>
@@ -2138,7 +2344,7 @@ function HomeSection({ dailyAnalytics, profile, weeklyProgress, session, viewedU
             </ResponsiveContainer>
           </ChartCard>
 
-          <ChartCard title={session.role === "TRAINER" ? "Workout Completion Trend" : "Daily Steps Trend"}>
+          <ChartCard title="Workout Completion Trend">
             <ResponsiveContainer width="100%" height={260}>
               <LineChart data={chartData}>
                 <CartesianGrid strokeDasharray="3 3" vertical={false} />
@@ -2146,7 +2352,7 @@ function HomeSection({ dailyAnalytics, profile, weeklyProgress, session, viewedU
                 <YAxis />
                 <Tooltip />
                 <Legend />
-                <Line type="monotone" dataKey={session.role === "TRAINER" ? "workoutsCompleted" : "steps"} name={session.role === "TRAINER" ? "Workouts" : "Steps"} stroke="#2ab08b" strokeWidth={3} dot={{ r: 4 }} />
+                <Line type="monotone" dataKey="workoutsCompleted" name="Workouts" stroke="#2ab08b" strokeWidth={3} dot={{ r: 4 }} />
               </LineChart>
             </ResponsiveContainer>
           </ChartCard>
@@ -2165,27 +2371,13 @@ function HomeSection({ dailyAnalytics, profile, weeklyProgress, session, viewedU
             </ResponsiveContainer>
           </ChartCard>
 
-          {session.role === "TRAINER" ? (
-            <ChartCard title="Goal Status">
-              <div className="goal-status-grid">
-                <MetricPanel title="Goal achieved" value={formatNumber(goalStatus.achieved)} suffix="" />
-                <MetricPanel title="Goal pending" value={formatNumber(goalStatus.pending)} suffix="" />
-                <MetricPanel title="Missed goals" value={formatNumber(goalStatus.missed)} suffix="" />
-              </div>
-            </ChartCard>
-          ) : (
-            <ChartCard title="Goal Completion Progress">
-              <div className="goal-progress">
-                <div className="goal-ring" style={{ "--progress": `${goalPercent}%` }}>
-                  <strong>{goalPercent}%</strong>
-                </div>
-                <div>
-                  <h3>{formatNumber(displayedSteps)} / {formatNumber(goalTarget)} steps</h3>
-                  <p>{goalCompleted ? "Goal completed" : "Goal pending"}</p>
-                </div>
-              </div>
-            </ChartCard>
-          )}
+          <ChartCard title="Weekly Summary">
+            <div className="goal-status-grid">
+              <MetricPanel title="Completed workouts" value={formatNumber(completionTotal)} suffix="" />
+              <MetricPanel title="Calories burned" value={formatNumber(weeklyCaloriesBurned)} suffix="" />
+              <MetricPanel title="Current BMI" value={profile?.bmi ? profile.bmi.toFixed(2) : "--"} suffix="" />
+            </div>
+          </ChartCard>
         </div>
       </SectionPanel>
 
@@ -2222,8 +2414,6 @@ function HomeSection({ dailyAnalytics, profile, weeklyProgress, session, viewedU
                 <strong>{item.date}</strong>
                 <span>{formatNumber(item.caloriesConsumed)} cal</span>
                 <span>{formatNumber(item.proteinConsumed)} g protein</span>
-                <span>{item.stepGoal ? `${formatNumber(item.stepGoal)} step goal` : "No step goal"}</span>
-                <span>{item.stepGoalCompleted ? "Goal done" : "Goal pending"}</span>
                 <span>{formatNumber(item.workoutsCompleted)} workouts</span>
               </div>
             ))}
@@ -2297,6 +2487,23 @@ function MetricPanel({ title, value, suffix }) {
   );
 }
 
+function BmiGauge({ bmi, category }) {
+  const numericBmi = Number(bmi || 0);
+  const percent = Math.max(0, Math.min(100, Math.round((numericBmi / 40) * 100)));
+  return (
+    <div className="bmi-gauge-wrap">
+      <div className="bmi-gauge" style={{ "--bmi-progress": `${percent}%` }}>
+        <strong>{bmi ? numericBmi.toFixed(1) : "--"}</strong>
+        <span>BMI</span>
+      </div>
+      <div>
+        <h3>{category || "UNAVAILABLE"}</h3>
+        <p>BMI history follows your saved height and weight updates across dashboard refreshes.</p>
+      </div>
+    </div>
+  );
+}
+
 function ChartCard({ title, children }) {
   return (
     <div className="chart-card">
@@ -2323,12 +2530,12 @@ function sectionTitle(section) {
   switch (section) {
     case "profile":
       return "Profile";
+    case "membership":
+      return "Membership";
     case "workouts":
       return "Workout Log";
     case "diet":
       return "Diet Log";
-    case "step-goals":
-      return "Step Goals";
     case "support":
       return "Support";
     case "notifications":
@@ -2395,10 +2602,6 @@ function numberOrNull(value) {
   return value === "" ? null : Number(value);
 }
 
-function calculateStepCalories(steps) {
-  return Math.round(Number(steps || 0) * 0.04 * 10) / 10;
-}
-
 function formatNumber(value) {
   if (value === null || value === undefined || Number.isNaN(Number(value))) {
     return "--";
@@ -2414,20 +2617,13 @@ function validatePasswordPolicy(password) {
   return /[A-Z]/.test(password) && /\d/.test(password) && /[^A-Za-z0-9]/.test(password);
 }
 
-function buildWeeklyChartData(weeklyProgress, stepGoals) {
+function buildWeeklyChartData(weeklyProgress) {
   return weeklyProgress.map((item) => {
-    const stepGoal = stepGoals.find((goal) => goal.date === item.date);
-    const steps = item.stepGoalCompleted || stepGoal?.stepGoalCompleted
-      ? Number(item.stepGoal || stepGoal?.stepGoal || 0)
-      : Math.round(Number(item.stepGoal || stepGoal?.stepGoal || 0) * 0.72);
     return {
       label: String(item.date || "").slice(5),
       date: item.date,
       caloriesBurned: Number(item.caloriesBurned || 0),
-      workoutsCompleted: Number(item.workoutsCompleted || 0),
-      stepGoal: Number(item.stepGoal || stepGoal?.stepGoal || 0),
-      stepGoalCompleted: Boolean(item.stepGoalCompleted || stepGoal?.stepGoalCompleted),
-      steps
+      workoutsCompleted: Number(item.workoutsCompleted || 0)
     };
   });
 }

@@ -8,10 +8,17 @@ import com.fittrackpro.auth.dto.GymRequest;
 import com.fittrackpro.auth.dto.GymResponse;
 import com.fittrackpro.auth.dto.LoginRequest;
 import com.fittrackpro.auth.dto.MessageResponse;
+import com.fittrackpro.auth.dto.MembershipPlanRequest;
+import com.fittrackpro.auth.dto.MembershipPlanResponse;
+import com.fittrackpro.auth.dto.MembershipStatusResponse;
+import com.fittrackpro.auth.dto.PaymentVerificationRequest;
+import com.fittrackpro.auth.dto.RazorpayOrderRequest;
+import com.fittrackpro.auth.dto.RazorpayOrderResponse;
 import com.fittrackpro.auth.dto.RegisterRequest;
 import com.fittrackpro.auth.dto.ResetPasswordRequest;
 import com.fittrackpro.auth.dto.TrainerOptionResponse;
 import com.fittrackpro.auth.service.AuthService;
+import com.fittrackpro.auth.service.MembershipService;
 import jakarta.validation.Valid;
 import java.util.List;
 import org.springframework.http.HttpStatus;
@@ -33,9 +40,11 @@ import org.springframework.web.bind.annotation.RestController;
 public class AuthController {
 
     private final AuthService authService;
+    private final MembershipService membershipService;
 
-    public AuthController(AuthService authService) {
+    public AuthController(AuthService authService, MembershipService membershipService) {
         this.authService = authService;
+        this.membershipService = membershipService;
     }
 
     @PostMapping("/register")
@@ -69,6 +78,26 @@ public class AuthController {
         return authService.getGyms();
     }
 
+    @GetMapping("/membership-plans")
+    public List<MembershipPlanResponse> membershipPlans() {
+        return membershipService.getActivePlans();
+    }
+
+    @GetMapping("/membership/status/{userId}")
+    public MembershipStatusResponse membershipStatus(@PathVariable Long userId) {
+        return membershipService.statusFor(userId);
+    }
+
+    @PostMapping("/payments/razorpay/order")
+    public RazorpayOrderResponse createRazorpayOrder(@Valid @RequestBody RazorpayOrderRequest request) {
+        return membershipService.createOrder(request);
+    }
+
+    @PostMapping("/payments/razorpay/verify")
+    public MembershipStatusResponse verifyRazorpayPayment(@Valid @RequestBody PaymentVerificationRequest request) {
+        return membershipService.verifyPayment(request);
+    }
+
     @GetMapping("/admin/accounts")
     public List<AdminAccountResponse> getAdminAccounts(@RequestHeader(HttpHeaders.AUTHORIZATION) String authorizationHeader) {
         authService.requireAdmin(authorizationHeader);
@@ -78,7 +107,37 @@ public class AuthController {
     @GetMapping("/admin/gyms")
     public List<GymResponse> getAdminGyms(@RequestHeader(HttpHeaders.AUTHORIZATION) String authorizationHeader) {
         authService.requireAdmin(authorizationHeader);
-        return authService.getGyms();
+        return authService.getAllGyms();
+    }
+
+    @GetMapping("/admin/membership-plans")
+    public List<MembershipPlanResponse> getAdminMembershipPlans(@RequestHeader(HttpHeaders.AUTHORIZATION) String authorizationHeader) {
+        authService.requireAdmin(authorizationHeader);
+        return membershipService.getAllPlans();
+    }
+
+    @PostMapping("/admin/membership-plans")
+    @ResponseStatus(HttpStatus.CREATED)
+    public MembershipPlanResponse createMembershipPlan(@RequestHeader(HttpHeaders.AUTHORIZATION) String authorizationHeader,
+                                                       @Valid @RequestBody MembershipPlanRequest request) {
+        authService.requireAdmin(authorizationHeader);
+        return membershipService.createPlan(request);
+    }
+
+    @PutMapping("/admin/membership-plans/{id}")
+    public MembershipPlanResponse updateMembershipPlan(@RequestHeader(HttpHeaders.AUTHORIZATION) String authorizationHeader,
+                                                       @PathVariable Long id,
+                                                       @Valid @RequestBody MembershipPlanRequest request) {
+        authService.requireAdmin(authorizationHeader);
+        return membershipService.updatePlan(id, request);
+    }
+
+    @DeleteMapping("/admin/membership-plans/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void deleteMembershipPlan(@RequestHeader(HttpHeaders.AUTHORIZATION) String authorizationHeader,
+                                     @PathVariable Long id) {
+        authService.requireAdmin(authorizationHeader);
+        membershipService.deletePlan(id);
     }
 
     @PostMapping("/admin/gyms")

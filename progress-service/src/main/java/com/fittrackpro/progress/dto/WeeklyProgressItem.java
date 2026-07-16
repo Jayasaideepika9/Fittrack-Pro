@@ -7,8 +7,6 @@ public class WeeklyProgressItem {
     private LocalDate date;
     private Double caloriesConsumed;
     private Double proteinConsumed;
-    private Integer stepGoal;
-    private Boolean stepGoalCompleted;
     private Double caloriesBurned;
     private Long workoutsCompleted;
 
@@ -17,13 +15,10 @@ public class WeeklyProgressItem {
     }
 
     public WeeklyProgressItem(LocalDate date, Double caloriesConsumed, Double proteinConsumed,
-                              Integer stepGoal, Boolean stepGoalCompleted,
                               Double caloriesBurned, Long workoutsCompleted) {
         this.date = date;
         this.caloriesConsumed = caloriesConsumed;
         this.proteinConsumed = proteinConsumed;
-        this.stepGoal = stepGoal;
-        this.stepGoalCompleted = stepGoalCompleted;
         this.caloriesBurned = caloriesBurned;
         this.workoutsCompleted = workoutsCompleted;
     }
@@ -38,14 +33,6 @@ public class WeeklyProgressItem {
 
     public Double getProteinConsumed() {
         return proteinConsumed;
-    }
-
-    public Integer getStepGoal() {
-        return stepGoal;
-    }
-
-    public Boolean getStepGoalCompleted() {
-        return stepGoalCompleted;
     }
 
     public Double getCaloriesBurned() {

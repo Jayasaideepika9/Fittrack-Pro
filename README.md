@@ -1,162 +1,116 @@
 # FitTrack Pro
 
-FitTrack Pro is a Spring Boot microservices platform for trainers and fitness users. It includes JWT authentication, Eureka-based service discovery, Spring Cloud Gateway routing, isolated MySQL databases per service, AOP-based logging, a notification microservice, and a dashboard analytics service that aggregates workout, diet, BMI, protein, and activity data. A React frontend is also included for an interactive user and trainer dashboard.
+FitTrack Pro is a Spring Boot microservices project with a React + Vite frontend for fitness users, gym members, trainers, and admins. The app now starts with login/signup first, then opens the dashboard only after registration/login authentication succeeds.
 
-Guides included at the project root:
+## What Is Included
 
-- `CASE_STUDY_CHECKLIST.md`
-- `ECLIPSE_RUN_FLOW_GUIDE.md`
-- `ECLIPSE_RUN_FLOW_GUIDE.html`
-- `GITHUB_UPLOAD_DOWNLOAD_SETUP_GUIDE.html`
-- `FitTrack-Pro-Project-Flow-Guide.html`
-- `database/fittrack_pro_full_setup.sql`
-- `database/fittrack_pro_database_contents_report.html`
-- `FITTRACK_PRO_BEGINNER_STARTUP_AND_DEMO_GUIDE.html`
-- `FitTrack Pro Backend Questions Guide.pdf`
+- JWT login and registration through `auth-service`
+- Personal user signup or gym member signup with gym, trainer, and membership plan selection
+- Trainer signup with gym, experience, specialization, and rating metadata
+- Admin management for gyms, trainers/users, and membership plans
+- Razorpay-style membership order and verification flow with a local demo fallback
+- Workout catalog and diet catalog seeded from the master SQL data
+- Dashboard analytics from workout, diet, BMI, calories, protein, and membership data
+- Data-backed chatbot in the gateway for BMI, calories, workouts, diet, and membership questions
+- React frontend with protected dashboard navigation after authentication
 
 ## Services
 
 - `service-registry` (`8761`) - Eureka server
-- `api-gateway` (`8080`) - central routing and JWT validation
-- `auth-service` (dynamic port via Eureka) - registration, login, JWT generation
-- `user-service` (`8082`) - user profile management
-- `workout-service` (`8083`) - workout plans and workout completion
-- `diet-service` (`8084`) - diet plans, diet logs, calorie and protein calculation
-- `activity-service` (`8085`) - activity entries, manual step goals, and calories burned tracking
-- `progress-service` (`8086`) - daily and weekly analytics aggregation, BMI and protein insights
-- `notification-service` (`8087`) - plan, profile, and progress notifications
-- `frontend` (`5173`) - React dashboard for users and trainers
+- `api-gateway` (`8080`) - routing, JWT validation, OpenAPI overview, chatbot
+- `auth-service` (dynamic port via Eureka) - login, signup, gyms, trainers, membership, payments
+- `user-service` (`8082`) - profile management and BMI fields
+- `workout-service` (`8083`) - workout plans, completion, workout catalog
+- `diet-service` (`8084`) - diet plans, diet logs, nutrition catalog
+- `progress-service` (`8086`) - daily and weekly analytics
+- `notification-service` (`8087`) - app notifications and email support
+- `frontend` (`5173`) - React UI
 
-Recent frontend and auth flow additions:
+`activity-service` and manual step-goal pages are no longer part of the active project flow.
 
-- age, weight, and fitness goal can be captured during user registration; height remains editable from the profile screen
-- users can continue in personal-use mode or register under a trainer by selecting account mode, gym, and then a trainer filtered to that gym
-- backend registration validates that the selected trainer belongs to the selected gym before provisioning the user profile
-- trainer views show the linked user's selected gym in both the member dropdown and Trainer Center user cards
-- profile remains editable later through the dashboard
-- forgot-password email flow is available
-- password reset OTP values are stored as BCrypt hashes with expiry validation
-- support emails can be sent to `jayasaideepika8@gmail.com`
-- gateway OpenAPI overview is available at `http://localhost:8080/openapi/fittrack-pro`
-- gateway chatbot endpoint and frontend chatbot widget are available after login
+## Database Setup
 
-## Stack
+Use this SQL file for a fresh laptop setup:
 
-- Java 21
-- Spring Boot 4.0.2
-- Spring Cloud 2025.1.1
-- Spring Security + OAuth2 Resource Server
-- JJWT
-- Spring Data JPA / Hibernate
-- MySQL
-- Maven multi-module build
-- React + Vite frontend
-- Redux Toolkit + React Redux for shared UI/session state
-- Bootstrap CSS foundation
-- Gateway OpenAPI docs, chatbot assistance, and correlation ID propagation
+```powershell
+cd "C:\Fittrack Pro"
+mysql -uroot -proot < database\fittrack_pro_office_laptop_setup.sql
+```
 
-## Databases
-
-Create or allow auto-creation for these schemas:
+The setup file creates:
 
 - `auth_db`
 - `user_db`
 - `workout_db`
 - `diet_db`
-- `activity_db`
 - `progress_db`
 - `notification_db`
 
-Default database settings in each `application.properties` file use:
+It also seeds:
 
-- host/port: `localhost:3306`
+- admin login
+- sample gyms and trainer metadata
+- default membership plans
+- 100 workout catalog rows from the attached master SQL
+- 100 food catalog rows from the attached master SQL
+
+Default database credentials in service `application.properties` files are:
+
+- host: `localhost:3306`
 - username: `root`
 - password: `root`
 
-Update them before running in your environment if needed.
+Update those properties first if your office laptop uses different MySQL credentials.
+
+## Default Demo Login
+
+After importing the SQL and starting services:
+
+- Admin email: `admin@fittrackpro.com`
+- Password: `admin123`
+
+The SQL file also includes one demo trainer so the gym member signup flow has an available trainer option immediately.
 
 ## Run Order
 
-1. Install and start MySQL locally on your laptop.
-2. Confirm MySQL is reachable at `localhost:3306` with username `root` and password `root`, or update each service's `application.properties` with your own credentials.
-3. Open Eclipse and refresh the Maven projects.
-4. Start `service-registry` with `Run As -> Java Application`.
-5. Open `http://localhost:8761` and keep it open to watch registrations.
-6. Start `api-gateway`.
-7. Start `auth-service`.
-8. Start `user-service`.
-9. Start `workout-service`.
-10. Start `diet-service`.
-11. Start `activity-service`.
-12. Start `progress-service`.
-13. Start `notification-service`.
-14. Confirm the services are registered in Eureka.
-15. Start the React frontend from `frontend`.
+1. Start MySQL.
+2. Import `database\fittrack_pro_office_laptop_setup.sql`.
+3. Open the project in Eclipse as an existing Maven project.
+4. Start `service-registry`.
+5. Start `api-gateway`.
+6. Start `auth-service`.
+7. Start `user-service`.
+8. Start `workout-service`.
+9. Start `diet-service`.
+10. Start `progress-service`.
+11. Start `notification-service`.
+12. Confirm services are visible at `http://localhost:8761`.
+13. Start the frontend.
 
-If Eclipse shows `Communications link failure` or `Connection refused` during service startup, MySQL is not reachable. Start the local MySQL service, confirm it listens on `localhost:3306`, and check the username/password in the service `application.properties` files.
+Frontend command:
 
-Notifications are sent through Feign/REST calls to `notification-service`, so no message broker is required for the normal Eclipse demo flow.
+```powershell
+cd "C:\Fittrack Pro\frontend"
+npm install
+npm run dev
+```
 
-For a fresh office laptop with empty MySQL, import the full SQL setup before running services:
+Open:
+
+- `http://localhost:5173`
+
+The first screen should be login/signup. A previously saved browser session is ignored on fresh load so the dashboard does not open directly before authentication.
+
+## Run Backend From Terminal
+
+To run one backend service:
 
 ```powershell
 cd "C:\Fittrack Pro"
-mysql -uroot -proot < database\fittrack_pro_full_setup.sql
+& "C:\Program Files\Apache\apache-maven-3.9.15\bin\mvn.cmd" -pl auth-service spring-boot:run
 ```
 
-This creates all project databases, tables, and current seed data, including gyms, trainer accounts, food catalog rows, and workout catalog rows.
-
-## Eclipse Import
-
-1. Open Eclipse with Java 21 configured in `Installed JREs`.
-2. Use `File -> Import -> Maven -> Existing Maven Projects`.
-3. Select the root folder: `C:\Fittrack Pro`.
-4. Keep the parent `fittrack-pro` and all service modules selected.
-5. Finish the import and wait for Maven dependency resolution.
-6. If Eclipse shows stale markers, run `Right click project -> Maven -> Update Project`.
-
-The workspace now includes `.project` and `.settings` metadata for the root and each microservice so they appear cleanly in Package Explorer after import.
-
-If `notification-service` is visible only as a folder under `fittrack-pro` but does not appear in Run Configurations:
-
-1. In Eclipse, use `File -> Import -> Maven -> Existing Maven Projects`.
-2. Browse directly to `C:\Fittrack Pro\notification-service`.
-3. Select `notification-service/pom.xml` and finish.
-4. Right click `notification-service -> Maven -> Update Project`.
-5. Open `notification-service/src/main/java/com/fittrackpro/notification/NotificationServiceApplication.java`.
-6. Right click inside the file and choose `Run As -> Java Application`.
-
-If Eclipse still creates the wrong run configuration, open `Run -> Run Configurations -> Java Application`, create a new configuration, and set:
-
-- Project: `notification-service`
-- Main class: `com.fittrackpro.notification.NotificationServiceApplication`
-
-## Run All Services From One Place
-
-Use Eclipse for the live demo when possible, but Maven commands are the most reliable fallback if one service is not appearing in Eclipse.
-
-Backend services and ports:
-
-| Order | Module | Main class | Port |
-| --- | --- | --- | --- |
-| 1 | `service-registry` | `com.fittrackpro.registry.ServiceRegistryApplication` | `8761` |
-| 2 | `api-gateway` | `com.fittrackpro.gateway.ApiGatewayApplication` | `8080` |
-| 3 | `auth-service` | `com.fittrackpro.auth.AuthServiceApplication` | dynamic, check Eureka |
-| 4 | `user-service` | `com.fittrackpro.user.UserServiceApplication` | `8082` |
-| 5 | `workout-service` | `com.fittrackpro.workout.WorkoutServiceApplication` | `8083` |
-| 6 | `diet-service` | `com.fittrackpro.diet.DietServiceApplication` | `8084` |
-| 7 | `activity-service` | `com.fittrackpro.activity.ActivityServiceApplication` | `8085` |
-| 8 | `progress-service` | `com.fittrackpro.progress.ProgressServiceApplication` | `8086` |
-| 9 | `notification-service` | `com.fittrackpro.notification.NotificationServiceApplication` | `8087` |
-
-To run one backend service from terminal:
-
-```powershell
-cd "C:\Fittrack Pro"
-& "C:\Program Files\Apache\apache-maven-3.9.15\bin\mvn.cmd" -pl notification-service spring-boot:run
-```
-
-To run all backend services from one PowerShell window, paste this block:
+To start all backend services from one PowerShell window:
 
 ```powershell
 cd "C:\Fittrack Pro"
@@ -168,7 +122,6 @@ $services = @(
   "user-service",
   "workout-service",
   "diet-service",
-  "activity-service",
   "progress-service",
   "notification-service"
 )
@@ -178,120 +131,42 @@ foreach ($service in $services) {
 }
 ```
 
-After backend startup:
+## Membership And Payment Notes
 
-1. Open `http://localhost:8761`.
-2. Confirm all services are registered in Eureka.
-3. Open a terminal at `C:\Fittrack Pro\frontend`.
-4. Run `npm install` once if needed.
-5. Run `npm run dev`.
-6. Open `http://localhost:5173`.
+Membership plans are stored in `auth_db.membership_plans`. Admins can create, update, enable, disable, and delete plans from the UI.
 
-## Testing In Eclipse
+The frontend tries to use `window.Razorpay` when the Razorpay checkout script is available. For local/demo usage, it falls back to a demo payment signature so membership activation can still be tested without a real payment account.
 
-JUnit 5 and Mockito are configured in the service modules through `spring-boot-starter-test`.
+Optional Razorpay-related settings:
 
-To run tests in Eclipse:
+- Frontend: `VITE_RAZORPAY_KEY_ID`
+- Backend: `razorpay.key-secret`
 
-1. Right click the module or a file under `src/test/java`.
-2. Click `Maven -> Update Project` once after import.
-3. Right click the test class.
-4. Click `Run As -> JUnit Test`.
+## Workout And Diet Catalogs
 
-Current unit tests cover the main service-layer logic in:
+The office setup SQL updates the schema for richer catalog data:
 
-- `auth-service`
-- `user-service`
-- `workout-service`
-- `diet-service`
-- `activity-service`
-- `progress-service`
-- `notification-service`
+- `workout_db.workout_catalog_items`
+  - category
+  - muscle target
+  - calories burned
+  - difficulty
+  - equipment
+  - default sets/reps
+  - duration
+  - description
 
-Test configuration is stored under `src/test/resources`.
+- `diet_db.food_catalog_items`
+  - category
+  - calories
+  - protein
+  - carbs
+  - fat
+  - fiber
+  - serving unit and quantity hint
+  - aliases
 
-## Static Analysis In Eclipse
-
-The workspace now includes:
-
-- `sonar-project.properties` for Sonar/SonarLint-friendly source and test layout
-- `.settings/org.sonarlint.eclipse.core.prefs` to enable SonarLint in the workspace
-- `checkstyle.xml` as the shared Checkstyle ruleset
-- `.checkstyle` so the Eclipse Checkstyle plugin can point at the same configuration
-
-The root Maven build also includes:
-
-- `maven-surefire-plugin` for JUnit 5 test execution
-- `maven-checkstyle-plugin` for style validation during the Maven lifecycle
-
-## AOP Logging
-
-Each runnable backend service now includes a `LoggingAspect` that captures controller, service, and repository execution details. This provides centralized cross-cutting logging without changing business endpoint code. In this project, AOP is enabled with `spring-aop` and `aspectjweaver` in the individual service modules.
-
-## SonarQube
-
-The workspace now includes:
-
-- `sonar-project.properties` covering backend services and the React frontend
-- `sonar-maven-plugin` configured in the root `pom.xml`
-
-Typical analysis command from the root project:
-
-```bash
-mvn clean verify sonar:sonar
-```
-
-## Notifications
-
-Business events now publish notifications through `notification-service`. Current triggers include:
-
-- welcome/profile creation
-- profile updates
-- workout assignment
-- workout completion
-- diet plan assignment
-- diet logging
-
-Available notification endpoints through the gateway:
-
-- `POST /notifications`
-- `GET /notifications/user/{userId}`
-- `PUT /notifications/{id}/read`
-
-## Nutrition And BMI
-
-- Diet logs now store `proteinPerUnit` and calculate `totalProtein`
-- Daily diet summaries expose total calories and total protein
-- Weekly analytics now include protein totals per day
-- User profiles now expose computed BMI and BMI category based on height and weight
-- Daily analytics combine calories, protein, BMI, calories burned, and workout completion
-
-## Frontend
-
-The new React frontend lives in `frontend`.
-
-To run it:
-
-```bash
-cd frontend
-npm install
-npm run dev
-```
-
-Default local UI URL:
-
-- `http://localhost:5173`
-
-The dashboard supports:
-
-- login and registration
-- profile editing
-- BMI visibility
-- daily protein and calorie tracking
-- activity logging and manual step goals
-- weekly visualization
-- trainer plan assignment
-- notifications inbox
+The Workout and Diet UI pages now display and apply this extra catalog information when users or trainers choose items.
 
 ## Main API Routes Through Gateway
 
@@ -299,39 +174,46 @@ The dashboard supports:
 - `POST /auth/login`
 - `GET /auth/gyms`
 - `GET /auth/trainers?gymCode={gymCode}`
+- `GET /auth/membership-plans`
+- `GET /auth/membership/status/{userId}`
+- `POST /auth/payments/razorpay/order`
+- `POST /auth/payments/razorpay/verify`
+- `GET /auth/admin/accounts`
+- `GET /auth/admin/gyms`
+- `GET /auth/admin/membership-plans`
 - `GET /users/{id}`
 - `PUT /users/{id}`
-- `GET /users`
+- `GET /workouts/catalog`
 - `POST /workouts/create`
-- `GET /workouts/trainer/{trainerId}`
 - `GET /workouts/user/{userId}`
 - `POST /workouts/complete`
+- `GET /diet/catalog`
 - `POST /diet/plans`
-- `GET /diet/trainer/{trainerId}/plans`
 - `GET /diet/user/{userId}/plans`
 - `POST /diet/log`
 - `GET /diet/user/{userId}/daily`
-- `GET /diet/user/{userId}/totalCalories`
-- `GET /notifications/user/{userId}`
-- `PUT /notifications/{id}/read`
-- `POST /activity/entries`
-- `GET /activity/user/{userId}`
 - `GET /analytics/user/{userId}/daily`
 - `GET /analytics/user/{userId}/weekly`
+- `GET /notifications/user/{userId}`
+- `PUT /notifications/{id}/read`
+- `POST /chatbot`
+- `GET /openapi/fittrack-pro`
 
-## JWT Flow
+## Verify
 
-1. Register or log in through `auth-service`.
-2. Use the returned bearer token on all protected requests.
-3. `api-gateway` validates the token before forwarding.
-4. Downstream services also validate the same JWT secret for direct service access and analytics aggregation calls.
+Backend:
 
-## Notes
+```powershell
+cd "C:\Fittrack Pro"
+& "C:\Program Files\Apache\apache-maven-3.9.15\bin\mvn.cmd" verify
+```
 
-- Registration in `auth-service` provisions a basic profile in `user-service`.
-- Trainer-linked registration sends both `gymCode` and `trainerCode`; `AuthService` rejects mismatches, provisions the selected gym/trainer onto the user profile, and trainer views display that gym beside linked users.
-- Trainers can create workout plans and diet plans.
-- Diet logs automatically calculate `totalCalories = quantity * caloriesPerUnit` and `totalProtein = quantity * proteinPerUnit`.
-- User profile responses calculate BMI and BMI category from stored height and weight.
-- Notifications are sent through the dedicated `notification-service`.
-- Analytics combines diet, protein, BMI, activity, and workout completion into daily and weekly dashboard responses.
+Frontend:
+
+```powershell
+cd "C:\Fittrack Pro\frontend"
+npm test
+npm run build
+```
+
+The current frontend test/build pass, and the backend reactor reached `BUILD SUCCESS` after the gateway WebClient configuration was added.

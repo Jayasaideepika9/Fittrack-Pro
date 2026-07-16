@@ -33,7 +33,8 @@ public class SecurityConfig {
                 .cors(cors -> cors.configurationSource(corsConfigurationSource()))
                 .authorizeExchange(exchange -> exchange
                         .pathMatchers("/auth/admin/accounts", "/auth/admin/accounts/**",
-                                "/auth/admin/gyms", "/auth/admin/gyms/**").hasRole("ADMIN")
+                                "/auth/admin/gyms", "/auth/admin/gyms/**",
+                                "/auth/admin/membership-plans", "/auth/admin/membership-plans/**").hasRole("ADMIN")
                         .pathMatchers("/auth/**", "/actuator/**", "/openapi/**",
                                 "/v3/api-docs/**", "/swagger-ui", "/swagger-ui/**", "/swagger-ui.html").permitAll()
                         .pathMatchers("/admin/**").hasRole("ADMIN")

@@ -92,7 +92,8 @@ public class WorkoutCatalogService {
 
     private WorkoutCatalogItem item(String name, String category, String target, int calories,
                                     String difficulty, String equipment) {
-        return new WorkoutCatalogItem(name, category, target, calories, difficulty, equipment);
+        return new WorkoutCatalogItem(name, category, target, calories, difficulty, equipment, null, null, 30,
+                category + " training movement.");
     }
 
     private WorkoutCatalogResponse toResponse(WorkoutCatalogItem item) {
@@ -102,7 +103,11 @@ public class WorkoutCatalogService {
                 item.getMainMuscleTarget(),
                 item.getEstimatedCaloriesBurned(),
                 item.getDifficulty(),
-                item.getEquipmentNeeded()
+                item.getEquipmentNeeded(),
+                item.getDefaultSets(),
+                item.getDefaultReps(),
+                item.getDurationMinutes(),
+                item.getDescription()
         );
     }
 }

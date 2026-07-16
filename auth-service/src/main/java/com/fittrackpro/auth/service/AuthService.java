@@ -78,6 +78,15 @@ public class AuthService {
             Gym gym = resolveGym(request.getGymCode());
             user.setGymCode(gym.getGymCode());
             user.setGymName(gym.getGymName());
+            user.setExperienceYears(request.getExperienceYears());
+            user.setSpecialization(request.getSpecialization());
+            user.setRating(request.getRating());
+        } else if (assignedTrainer != null) {
+            user.setGymCode(assignedTrainer.getGymCode());
+            user.setGymName(assignedTrainer.getGymName());
+            user.setAssignedTrainerId(assignedTrainer.getId());
+            user.setAssignedTrainerName(assignedTrainer.getName());
+            user.setAssignedTrainerCode(assignedTrainer.getTrainerCode());
         }
         user = appUserRepository.save(user);
         if (request.getRole() == Role.TRAINER) {
@@ -153,14 +162,24 @@ public class AuthService {
                 .filter(user -> normalizedGymCode == null
                         || (user.getGymCode() != null && normalizedGymCode.equalsIgnoreCase(user.getGymCode())))
                 .map(user -> new TrainerOptionResponse(user.getId(), user.getName(), user.getTrainerCode(),
-                        user.getGymName(), user.getGymCode()))
+                        user.getGymName(), user.getGymCode(), user.getExperienceYears(),
+                        user.getSpecialization(), user.getRating()))
                 .toList();
     }
 
     public List<GymResponse> getGyms() {
         ensureDefaultGyms();
         return gymRepository.findAll().stream()
-                .map(gym -> new GymResponse(gym.getGymName(), gym.getGymCode()))
+                .filter(gym -> Boolean.TRUE.equals(gym.getActive()))
+                .map(this::toGymResponse)
+                .sorted(java.util.Comparator.comparing(GymResponse::getGymName))
+                .toList();
+    }
+
+    public List<GymResponse> getAllGyms() {
+        ensureDefaultGyms();
+        return gymRepository.findAll().stream()
+                .map(this::toGymResponse)
                 .sorted(java.util.Comparator.comparing(GymResponse::getGymName))
                 .toList();
     }
@@ -171,8 +190,10 @@ public class AuthService {
         if (gymRepository.existsById(gymCode)) {
             throw new IllegalArgumentException("Gym code already exists");
         }
-        Gym saved = gymRepository.save(new Gym(gymCode, request.getGymName()));
-        return new GymResponse(saved.getGymName(), saved.getGymCode());
+        Gym gym = new Gym(gymCode, request.getGymName());
+        applyGymRequest(gym, request);
+        Gym saved = gymRepository.save(gym);
+        return toGymResponse(saved);
     }
 
     public GymResponse updateGym(String gymCode, GymRequest request) {
@@ -180,9 +201,9 @@ public class AuthService {
         String normalizedCode = normalizeGymCode(gymCode);
         Gym gym = gymRepository.findById(normalizedCode)
                 .orElseThrow(() -> new IllegalArgumentException("Gym not found"));
-        gym.setGymName(request.getGymName());
+        applyGymRequest(gym, request);
         Gym saved = gymRepository.save(gym);
-        return new GymResponse(saved.getGymName(), saved.getGymCode());
+        return toGymResponse(saved);
     }
 
     public void deleteGym(String gymCode) {
@@ -222,6 +243,9 @@ public class AuthService {
         user = appUserRepository.save(user);
         if (user.getRole() == Role.TRAINER) {
             user = ensureTrainerCode(user);
+            user.setExperienceYears(request.getExperienceYears());
+            user.setSpecialization(request.getSpecialization());
+            user.setRating(request.getRating());
         }
         return toAdminAccount(user);
     }
@@ -246,10 +270,16 @@ public class AuthService {
         if (user.getRole() == Role.TRAINER) {
             user = ensureTrainerCode(user);
             applyGymFromRequest(user, request.getGymCode());
+            user.setExperienceYears(request.getExperienceYears());
+            user.setSpecialization(request.getSpecialization());
+            user.setRating(request.getRating());
         } else {
             user.setTrainerCode(null);
             user.setGymCode(null);
             user.setGymName(null);
+            user.setExperienceYears(null);
+            user.setSpecialization(null);
+            user.setRating(null);
         }
         return toAdminAccount(appUserRepository.save(user));
     }
@@ -338,6 +368,20 @@ public class AuthService {
         user.setGymName(gym.getGymName());
     }
 
+    private void applyGymRequest(Gym gym, GymRequest request) {
+        gym.setGymName(request.getGymName());
+        gym.setAddress(request.getAddress());
+        gym.setContact(request.getContact());
+        gym.setDescription(request.getDescription());
+        gym.setFacilities(request.getFacilities());
+        gym.setActive(request.getActive() == null || Boolean.TRUE.equals(request.getActive()));
+    }
+
+    private GymResponse toGymResponse(Gym gym) {
+        return new GymResponse(gym.getGymName(), gym.getGymCode(), gym.getAddress(), gym.getContact(),
+                gym.getDescription(), gym.getFacilities(), gym.getActive());
+    }
+
     private AppUser applyLegacyGymDefaults(AppUser user) {
         if (user == null) {
             return null;
@@ -399,6 +443,7 @@ public class AuthService {
     private AdminAccountResponse toAdminAccount(AppUser user) {
         user = applyLegacyGymDefaults(user);
         return new AdminAccountResponse(user.getId(), user.getName(), user.getEmail(), user.getRole(),
-                user.getTrainerCode(), user.getGymName(), user.getGymCode());
+                user.getTrainerCode(), user.getGymName(), user.getGymCode(), user.getExperienceYears(),
+                user.getSpecialization(), user.getRating());
     }
 }

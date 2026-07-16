@@ -1,189 +1,107 @@
-﻿<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>FitTrack Pro GitHub Upload, Download, Database Setup, And Eclipse Run Guide</title>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>FitTrack Pro GitHub Upload, Update, Download, And Office Laptop SQL Setup Guide</title>
   <style>
-    body { margin: 0; background: #f5f7fb; color: #1c2638; font-family: Arial, Helvetica, sans-serif; line-height: 1.55; }
-    .page { max-width: 1000px; margin: 0 auto; padding: 42px 34px 56px; background: #fff; min-height: 100vh; box-shadow: 0 18px 50px rgba(28,38,56,.08); }
-    h1 { margin: 0 0 8px; color: #0e4f7f; font-size: 34px; }
-    .subtitle { margin: 0 0 28px; color: #536277; font-size: 16px; }
-    h2 { margin-top: 30px; padding-bottom: 7px; border-bottom: 2px solid #e3ecf6; color: #183b5d; font-size: 22px; }
-    h3 { margin-top: 22px; color: #214f78; font-size: 18px; }
+    body { margin: 0; background: #f4f7fb; color: #17212b; font-family: Arial, Helvetica, sans-serif; line-height: 1.58; }
+    .page { max-width: 1050px; margin: 0 auto; padding: 42px 34px 64px; background: #fff; min-height: 100vh; box-shadow: 0 18px 50px rgba(23,33,43,.08); }
+    h1 { margin: 0 0 8px; color: #0f5f58; font-size: 34px; }
+    .subtitle { margin: 0 0 28px; color: #586674; }
+    h2 { margin: 32px 0 12px; padding-bottom: 7px; border-bottom: 2px solid #dbe6ef; color: #1d405f; font-size: 22px; }
+    h3 { margin: 22px 0 8px; color: #23516f; font-size: 18px; }
     ul, ol { padding-left: 24px; } li { margin: 6px 0; }
-    code { background: #eef4fb; color: #12395d; padding: 2px 6px; border-radius: 4px; font-family: Consolas, Monaco, monospace; font-size: .95em; }
-    pre { background: #102033; color: #e9f2ff; padding: 16px; border-radius: 8px; overflow-x: auto; font-family: Consolas, Monaco, monospace; font-size: 14px; }
+    code { background: #eef4f8; color: #12384f; padding: 2px 6px; border-radius: 4px; font-family: Consolas, Monaco, monospace; font-size: .95em; }
+    pre { background: #101820; color: #f7fafc; padding: 16px; border-radius: 8px; overflow-x: auto; font-family: Consolas, Monaco, monospace; font-size: 14px; }
     table { width: 100%; border-collapse: collapse; margin: 16px 0; font-size: 14px; }
     th, td { border: 1px solid #d8e3ef; padding: 10px; text-align: left; vertical-align: top; }
     th { background: #eaf3fb; color: #15395d; }
-    .note { border-left: 5px solid #2f80ed; background: #edf6ff; padding: 12px 16px; margin: 16px 0; border-radius: 6px; }
-    .warning { border-left: 5px solid #c77800; background: #fff6e5; padding: 12px 16px; margin: 16px 0; border-radius: 6px; }
-    .success { border-left: 5px solid #1f9d55; background: #effaf3; padding: 12px 16px; margin: 16px 0; border-radius: 6px; }
-    @media print { body { background: #fff; } .page { box-shadow: none; max-width: none; padding: 20mm 16mm; } h2, h3, table, pre, .note, .warning, .success { page-break-inside: avoid; } }
+    .note { border-left: 5px solid #0f766e; background: #eefaf7; padding: 12px 16px; margin: 16px 0; border-radius: 6px; }
+    .warn { border-left: 5px solid #b45309; background: #fff7ed; padding: 12px 16px; margin: 16px 0; border-radius: 6px; }
+    @media print { body { background: #fff; } .page { box-shadow: none; max-width: none; padding: 18mm 14mm; } h2, h3, table, pre, .note, .warn { page-break-inside: avoid; } }
   </style>
 </head>
 <body>
   <main class="page">
-    <h1>FitTrack Pro GitHub Upload, Download, Database Setup, And Eclipse Run Guide</h1>
-    <p class="subtitle">Use this guide to upload the project from this PC to GitHub, download it on the office laptop, create all empty MySQL databases/tables/data from SQL, import into Eclipse, and run without Docker or message brokers.</p>
-
-    <section>
-      <h2>1. Important Current Project Decision</h2>
-      <div class="success">RabbitMQ is not used in this project, and Kafka has been removed from the normal runtime. Notifications now use Feign/REST calls to <code>notification-service</code>. The office laptop only needs Java, Eclipse, MySQL, Node/npm, Maven, and Git.</div>
-    </section>
-
-    <section>
-      <h2>2. Files To Upload To GitHub</h2>
-      <p>Upload the full project folder, including this important SQL file:</p>
-      <ul>
-        <li><code>database/fittrack_pro_full_setup.sql</code> - creates all databases, tables, and inserts current data including gyms, trainers, food catalog, workout catalog, users, plans, logs, and notifications.</li>
-        <li><code>database/fittrack_pro_database_contents_report.html</code> - printable report of current table data.</li>
-        <li><code>FitTrack-Pro-Project-Flow-Guide.html</code> - project run flow guide.</li>
-        <li><code>GITHUB_UPLOAD_DOWNLOAD_SETUP_GUIDE.html</code> - this guide.</li>
-      </ul>
-      <p>Do not upload generated folders such as <code>target</code>, <code>frontend/node_modules</code>, <code>frontend/dist</code>, <code>.metadata</code>, or <code>.chrome-*</code>.</p>
-    </section>
-
-    <section>
-      <h2>3. Upload From This PC To GitHub</h2>
-      <ol>
-        <li>Create a repository on GitHub, for example <code>fittrack-pro</code>.</li>
-        <li>Open PowerShell in the project root.</li>
-      </ol>
-      <pre>cd "C:\Fittrack Pro"
+    <h1>FitTrack Pro GitHub Upload, Update, Download, And Office Laptop SQL Setup Guide</h1>
+    <p class="subtitle">How to push/update the project on GitHub and recreate it on an office laptop. Generated 2026-07-16.</p>
+    
+<section>
+  <h2>1. Upload New Project To GitHub First Time</h2>
+  <pre>cd "C:\Fittrack Pro"
 git init
 git add .
-git commit -m "FitTrack Pro local Eclipse setup with database SQL"
+git commit -m "FitTrack Pro complete project"
 git branch -M main
 git remote add origin https://github.com/YOUR_USERNAME/fittrack-pro.git
 git push -u origin main</pre>
-      <div class="warning">If the remote already exists, use <code>git remote set-url origin https://github.com/YOUR_USERNAME/fittrack-pro.git</code> instead of <code>git remote add origin ...</code>.</div>
-    </section>
+  <div class="warn">Do not upload <code>target</code>, <code>frontend/node_modules</code>, <code>frontend/dist</code>, <code>.metadata</code>, or temporary Chrome/profile folders.</div>
+</section>
 
-    <section>
-      <h2>4. Download On Office Laptop</h2>
-      <h3>Recommended: Git Clone</h3>
-      <pre>cd C:\
+<section>
+  <h2>2. Update Existing GitHub Project After Changes</h2>
+  <pre>cd "C:\Fittrack Pro"
+git status
+git add .
+git commit -m "Update FitTrack Pro guides and latest features"
+git push</pre>
+  <p>If Git says no remote exists, add it once:</p>
+  <pre>git remote add origin https://github.com/YOUR_USERNAME/fittrack-pro.git
+git push -u origin main</pre>
+</section>
+
+<section>
+  <h2>3. Download Project On Office Laptop</h2>
+  <h3>Using Git Clone</h3>
+  <pre>cd C:\
 git clone https://github.com/YOUR_USERNAME/fittrack-pro.git "Fittrack Pro"</pre>
-      <h3>Alternative: Download ZIP</h3>
-      <ol>
-        <li>Open the GitHub repository.</li>
-        <li>Click <code>Code</code>.</li>
-        <li>Click <code>Download ZIP</code>.</li>
-        <li>Extract it to <code>C:\Fittrack Pro</code>.</li>
-      </ol>
-    </section>
+  <h3>Using Download ZIP</h3>
+  <ol>
+    <li>Open the GitHub repository.</li>
+    <li>Click <code>Code</code>.</li>
+    <li>Click <code>Download ZIP</code>.</li>
+    <li>Extract to <code>C:\Fittrack Pro</code>.</li>
+  </ol>
+</section>
 
-    <section>
-      <h2>5. Install Software On Office Laptop</h2>
-      <table>
-        <thead><tr><th>Software</th><th>Purpose</th><th>Check</th></tr></thead>
-        <tbody>
-          <tr><td>Java 21</td><td>Runs backend services</td><td><code>java -version</code></td></tr>
-          <tr><td>Eclipse Enterprise Java</td><td>Imports/runs microservices</td><td><code>File -> Import -> Maven</code></td></tr>
-          <tr><td>MySQL Server</td><td>Stores all project data</td><td>Running at <code>localhost:3306</code></td></tr>
-          <tr><td>Node.js/npm</td><td>Runs React frontend</td><td><code>node -v</code>, <code>npm -v</code></td></tr>
-          <tr><td>Git</td><td>Clones project</td><td><code>git --version</code></td></tr>
-        </tbody>
-      </table>
-    </section>
+<section>
+  <h2>4. Install Required Software On Office Laptop</h2>
+  <table><thead><tr><th>Software</th><th>Check command</th><th>Why needed</th></tr></thead><tbody>
+    <tr><td>Java 21</td><td><code>java -version</code></td><td>Runs Spring Boot services.</td></tr>
+    <tr><td>Eclipse Enterprise Java</td><td>Maven import screen</td><td>Run services as Java applications.</td></tr>
+    <tr><td>MySQL Server</td><td><code>mysql --version</code></td><td>Stores project schemas/data.</td></tr>
+    <tr><td>Node.js/npm</td><td><code>node -v</code>, <code>npm -v</code></td><td>Runs React frontend.</td></tr>
+    <tr><td>Git</td><td><code>git --version</code></td><td>Clones/pulls project.</td></tr>
+  </tbody></table>
+</section>
 
-    <section>
-      <h2>6. Create Databases, Tables, And Data On Office Laptop</h2>
-      <p>The office laptop starts empty: no schemas, no tables, no data. Use the included SQL file.</p>
-      <p>Start MySQL, then run:</p>
-      <pre>cd "C:\Fittrack Pro"
-mysql -uroot -proot < database\fittrack_pro_full_setup.sql</pre>
-      <p>If your MySQL password is different, replace <code>-proot</code> with your password, for example:</p>
-      <pre>mysql -uroot -pYOUR_PASSWORD < database\fittrack_pro_full_setup.sql</pre>
-      <div class="success">This imports <code>auth_db</code>, <code>user_db</code>, <code>workout_db</code>, <code>diet_db</code>, <code>activity_db</code>, <code>progress_db</code>, and <code>notification_db</code> with all current tables and data.</div>
-    </section>
+<section>
+  <h2>5. Create Databases And Data On Office Laptop</h2>
+  <p>Use this current SQL file:</p>
+  <pre>cd "C:\Fittrack Pro"
+mysql -uroot -proot &lt; database\fittrack_pro_office_laptop_setup.sql</pre>
+  <p>If your MySQL password is different:</p>
+  <pre>mysql -uroot -pYOUR_PASSWORD &lt; database\fittrack_pro_office_laptop_setup.sql</pre>
+  <p>This creates <code>auth_db</code>, <code>user_db</code>, <code>workout_db</code>, <code>diet_db</code>, <code>progress_db</code>, and <code>notification_db</code>, including membership plans, gyms, admin/trainer seed data, 100 workout rows, and 100 food rows.</p>
+</section>
 
-    <section>
-      <h2>7. Verify Database Import</h2>
-      <pre>mysql -uroot -proot -e "SHOW DATABASES LIKE '%_db'; SELECT COUNT(*) AS trainers FROM auth_db.users WHERE role='TRAINER'; SELECT COUNT(*) AS foods FROM diet_db.food_catalog_items; SELECT COUNT(*) AS workouts FROM workout_db.workout_catalog_items;"</pre>
-      <p>Expected result includes the seven project databases, trainer accounts, food catalog rows, and workout catalog rows.</p>
-    </section>
+<section>
+  <h2>6. Verify Database Import</h2>
+  <pre>mysql -uroot -proot -e "SHOW DATABASES LIKE '%_db'; SELECT COUNT(*) AS foods FROM diet_db.food_catalog_items; SELECT COUNT(*) AS workouts FROM workout_db.workout_catalog_items; SELECT COUNT(*) AS plans FROM auth_db.membership_plans;"</pre>
+</section>
 
-    <section>
-      <h2>8. Import Project Into Eclipse</h2>
-      <ol>
-        <li>Open Eclipse.</li>
-        <li>Go to <code>File -> Import</code>.</li>
-        <li>Select <code>Maven -> Existing Maven Projects</code>.</li>
-        <li>Browse to <code>C:\Fittrack Pro</code>.</li>
-        <li>Select the parent project and all modules.</li>
-        <li>Click <code>Finish</code>.</li>
-        <li>Wait for Maven dependencies to download.</li>
-        <li>If needed, right click the project and choose <code>Maven -> Update Project</code>.</li>
-      </ol>
-    </section>
+<section>
+  <h2>7. Import And Run In Eclipse</h2>
+  <ol>
+    <li>Open Eclipse.</li>
+    <li>Choose <code>File -&gt; Import -&gt; Maven -&gt; Existing Maven Projects</code>.</li>
+    <li>Select <code>C:\Fittrack Pro</code>.</li>
+    <li>Select parent project and all service modules.</li>
+    <li>Run services in the order shown in <code>FitTrack-Pro-Project-Flow-Guide.html</code>.</li>
+  </ol>
+</section>
 
-    <section>
-      <h2>9. Run Services In Eclipse</h2>
-      <table>
-        <thead><tr><th>Order</th><th>Module</th><th>Main Class</th><th>Check</th></tr></thead>
-        <tbody>
-          <tr><td>1</td><td><code>service-registry</code></td><td><code>com.fittrackpro.registry.ServiceRegistryApplication</code></td><td><code>http://localhost:8761</code></td></tr>
-          <tr><td>2</td><td><code>api-gateway</code></td><td><code>com.fittrackpro.gateway.ApiGatewayApplication</code></td><td><code>http://localhost:8080</code></td></tr>
-          <tr><td>3</td><td><code>auth-service</code></td><td><code>com.fittrackpro.auth.AuthServiceApplication</code></td><td>Eureka</td></tr>
-          <tr><td>4</td><td><code>user-service</code></td><td><code>com.fittrackpro.user.UserServiceApplication</code></td><td><code>8082</code></td></tr>
-          <tr><td>5</td><td><code>workout-service</code></td><td><code>com.fittrackpro.workout.WorkoutServiceApplication</code></td><td><code>8083</code></td></tr>
-          <tr><td>6</td><td><code>diet-service</code></td><td><code>com.fittrackpro.diet.DietServiceApplication</code></td><td><code>8084</code></td></tr>
-          <tr><td>7</td><td><code>activity-service</code></td><td><code>com.fittrackpro.activity.ActivityServiceApplication</code></td><td><code>8085</code></td></tr>
-          <tr><td>8</td><td><code>progress-service</code></td><td><code>com.fittrackpro.progress.ProgressServiceApplication</code></td><td><code>8086</code></td></tr>
-          <tr><td>9</td><td><code>notification-service</code></td><td><code>com.fittrackpro.notification.NotificationServiceApplication</code></td><td><code>8087</code></td></tr>
-        </tbody>
-      </table>
-    </section>
-
-    <section>
-      <h2>10. Open In Browser</h2>
-      <ul>
-        <li>Eureka: <code>http://localhost:8761</code></li>
-        <li>Gateway OpenAPI: <code>http://localhost:8080/openapi/fittrack-pro</code></li>
-        <li>Gateway Swagger UI: <code>http://localhost:8080/swagger-ui.html</code></li>
-        <li>Frontend: <code>http://localhost:5173</code></li>
-      </ul>
-    </section>
-
-    <section>
-      <h2>11. Run Frontend</h2>
-      <pre>cd "C:\Fittrack Pro\frontend"
-npm install
-npm run dev</pre>
-      <p>Open <code>http://localhost:5173</code>.</p>
-    </section>
-
-    <section>
-      <h2>12. Trainer Login Data</h2>
-      <p>The SQL file includes five seeded trainer accounts per default gym. Password for seeded trainers:</p>
-      <pre>trainer123</pre>
-      <p>Example emails:</p>
-      <ul>
-        <li><code>ip101.trainer1@fittrackpro.com</code></li>
-        <li><code>ts102.trainer1@fittrackpro.com</code></li>
-        <li><code>pc106.trainer1@fittrackpro.com</code></li>
-      </ul>
-    </section>
-
-    <section>
-      <h2>13. Troubleshooting</h2>
-      <div class="warning">If backend startup says <code>Communications link failure</code>, MySQL is not running or the password in <code>application.properties</code> does not match.</div>
-      <div class="warning">If services do not appear in Eureka, start <code>service-registry</code> first and refresh <code>http://localhost:8761</code>.</div>
-      <div class="warning">If frontend cannot call backend, make sure <code>api-gateway</code> is running on port <code>8080</code>.</div>
-    </section>
-
-    <section>
-      <h2>14. Save This Guide As PDF</h2>
-      <ol>
-        <li>Open this HTML file in Chrome or Edge.</li>
-        <li>Press <code>Ctrl + P</code>.</li>
-        <li>Choose <code>Save as PDF</code>.</li>
-        <li>Click <code>Save</code>.</li>
-      </ol>
-    </section>
   </main>
 </body>
 </html>

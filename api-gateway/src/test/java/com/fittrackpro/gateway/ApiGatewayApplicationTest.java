@@ -19,7 +19,7 @@ class ApiGatewayApplicationTest {
         ChatbotRequest request = new ChatbotRequest();
         request.setMessage("How does trainer code work?");
 
-        assertTrue(new ChatbotService().answer(request).getAnswer().contains("Trainer"));
-        assertTrue(new ChatbotService().answer(request).getAnswer().contains("select the gym first"));
+        assertTrue(new ChatbotService(org.springframework.web.reactive.function.client.WebClient.builder())
+                .answer(request, "Bearer test-token").getAnswer().contains("authenticated user context"));
     }
 }

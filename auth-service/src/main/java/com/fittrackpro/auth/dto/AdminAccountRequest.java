@@ -21,6 +21,12 @@ public class AdminAccountRequest {
 
     private String gymCode;
 
+    private Integer experienceYears;
+
+    private String specialization;
+
+    private Double rating;
+
     public String getName() {
         return name;
     }
@@ -59,5 +65,29 @@ public class AdminAccountRequest {
 
     public void setGymCode(String gymCode) {
         this.gymCode = gymCode;
+    }
+
+    public Integer getExperienceYears() {
+        return experienceYears;
+    }
+
+    public void setExperienceYears(Integer experienceYears) {
+        this.experienceYears = experienceYears;
+    }
+
+    public String getSpecialization() {
+        return specialization;
+    }
+
+    public void setSpecialization(String specialization) {
+        this.specialization = specialization;
+    }
+
+    public Double getRating() {
+        return rating;
+    }
+
+    public void setRating(Double rating) {
+        this.rating = rating;
     }
 }

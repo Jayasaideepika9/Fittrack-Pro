@@ -2,6 +2,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { vi } from "vitest";
 import App from "./App";
 import { AppStateProvider } from "./state/AppStateContext";
+import { SESSION_KEY } from "./state/store";
 
 function renderApp() {
   return render(
@@ -105,6 +106,22 @@ describe("App authentication flow", () => {
     expect(screen.getByRole("button", { name: "Register" })).toBeInTheDocument();
   });
 
+  test("starts on login even when an old session exists in storage", () => {
+    localStorage.setItem(SESSION_KEY, JSON.stringify({
+      id: 7,
+      name: "Priya Trainer",
+      email: "trainer@fittrackpro.com",
+      role: "TRAINER",
+      token: "old-token"
+    }));
+
+    renderApp();
+
+    expect(screen.getByRole("button", { name: "Login to dashboard" })).toBeInTheDocument();
+    expect(screen.queryByText("Trainer Console")).not.toBeInTheDocument();
+    expect(localStorage.getItem(SESSION_KEY)).toBeNull();
+  });
+
   test("filters trainer dropdown by selected gym during user registration", async () => {
     renderApp();
 
@@ -131,7 +148,7 @@ describe("App authentication flow", () => {
     });
 
     expect(screen.getByLabelText("Trainer")).not.toBeDisabled();
-    expect(screen.getByRole("option", { name: "Priya Trainer - FTP-TR-0001" })).toBeInTheDocument();
+    expect(screen.getByRole("option", { name: "Priya Trainer - General Fitness - 0 yrs - 4.5 rating" })).toBeInTheDocument();
     expect(screen.queryByRole("option", { name: "Amit Trainer - FTP-TR-0002" })).not.toBeInTheDocument();
     expect(screen.getByLabelText("Trainer")).toHaveValue("");
   });
