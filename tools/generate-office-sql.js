@@ -74,7 +74,13 @@ INSERT INTO gyms (gym_code,gym_name,address,contact,description,facilities,activ
 ('IP101','Iron Pulse Fitness','Main Road, Hyderabad','9000000101','Strength and conditioning gym','Weights, Cardio, Functional Training',b'1'),
 ('TS102','Titan Strength Club','Fitness Street, Hyderabad','9000000102','Premium strength club','Powerlifting, Cardio, Locker Rooms',b'1'),
 ('FZ103','FlexZone Gym','City Center, Hyderabad','9000000103','Flexible training space','Cross Training, Yoga, Cardio',b'1'),
-('PC106','PowerCore Gym','Madhapur, Hyderabad','9000000106','Trainer-led fitness center','Strength, Diet Coaching, Cardio',b'1');
+('EM104','Elite Muscle Factory','Banjara Hills, Hyderabad','9000000104','Bodybuilding and personal training gym','Bodybuilding, Cardio, Personal Training',b'1'),
+('BM105','Beast Mode Fitness','Kondapur, Hyderabad','9000000105','HIIT and strength training gym','HIIT, Strength, Functional Training',b'1'),
+('PC106','PowerCore Gym','Madhapur, Hyderabad','9000000106','Trainer-led fitness center','Strength, Diet Coaching, Cardio',b'1'),
+('UF107','UrbanFit Studio','Gachibowli, Hyderabad','9000000107','Group fitness studio','Yoga, Cardio, Group Classes',b'1'),
+('AS108','Alpha Strength Arena','Hitech City, Hyderabad','9000000108','Strength training arena','Strength, Olympic Lifting, Cardio',b'1'),
+('ZH109','Zenith Fitness Hub','Kukatpally, Hyderabad','9000000109','Full-service fitness hub','Cardio, Machines, Personal Training',b'1'),
+('SI110','Spartan Iron Club','Secunderabad, Hyderabad','9000000110','Powerlifting and conditioning club','Powerlifting, Strength, Conditioning',b'1');
 
 CREATE TABLE users (
   id bigint NOT NULL AUTO_INCREMENT PRIMARY KEY,
@@ -90,12 +96,13 @@ CREATE TABLE users (
   experience_years int,
   specialization varchar(255),
   rating double,
+  trainer_approved bit(1) DEFAULT b'1',
   assigned_trainer_id bigint,
   assigned_trainer_name varchar(255),
   assigned_trainer_code varchar(255)
 );
 INSERT INTO users (id,email,name,password,role,trainer_code,gym_code,gym_name,experience_years,specialization,rating) VALUES
-(1,'admin@fittrack.com','FitTrack Admin','$2a$10$tFSutf0YHQJ8C4TSNBdYMeRc9SEifLokiuq1.h7cKYy3dGlftmZPu','ADMIN',NULL,NULL,NULL,NULL,NULL,NULL),
+(1,'admin@fittrackpro.com','FitTrack Admin','$2a$10$tFSutf0YHQJ8C4TSNBdYMeRc9SEifLokiuq1.h7cKYy3dGlftmZPu','ADMIN',NULL,NULL,NULL,NULL,NULL,NULL),
 (2,'trainer@fittrackpro.com','Trainer One','$2a$10$rx1E3omu6tBs2zFJANT2GOTsLXWczp55lzhscwURTCIhtO6jzv5AC','TRAINER','FTP-TR-0002','PC106','PowerCore Gym',7,'Strength Training',4.7);
 
 CREATE TABLE membership_plans (
@@ -106,10 +113,10 @@ CREATE TABLE membership_plans (
   active bit(1) DEFAULT b'1'
 );
 INSERT INTO membership_plans (id,name,amount,duration_months,active) VALUES
-(1,'Basic',999,1,b'1'),
-(2,'Standard',2499,3,b'1'),
-(3,'Premium',4999,6,b'1'),
-(4,'Elite',8999,12,b'1');
+(1,'Basic',1,1,b'1'),
+(2,'Standard',1,3,b'1'),
+(3,'Premium',1,6,b'1'),
+(4,'Elite',1,12,b'1');
 
 CREATE TABLE user_memberships (
   id bigint NOT NULL AUTO_INCREMENT PRIMARY KEY,

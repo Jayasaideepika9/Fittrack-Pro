@@ -180,6 +180,13 @@ public class AuthController {
         return authService.updateAdminAccount(id, request);
     }
 
+    @PutMapping("/admin/accounts/{id}/approve-trainer")
+    public AdminAccountResponse approveTrainer(@RequestHeader(HttpHeaders.AUTHORIZATION) String authorizationHeader,
+                                               @PathVariable Long id) {
+        authService.requireAdmin(authorizationHeader);
+        return authService.approveTrainer(id);
+    }
+
     @DeleteMapping("/admin/accounts/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void deleteAdminAccount(@RequestHeader(HttpHeaders.AUTHORIZATION) String authorizationHeader,

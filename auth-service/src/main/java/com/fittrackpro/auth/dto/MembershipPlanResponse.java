@@ -7,13 +7,16 @@ public class MembershipPlanResponse {
     private Integer amount;
     private Integer durationMonths;
     private Boolean active;
+    private String benefits;
 
-    public MembershipPlanResponse(Long id, String name, Integer amount, Integer durationMonths, Boolean active) {
+    public MembershipPlanResponse(Long id, String name, Integer amount, Integer durationMonths, Boolean active,
+                                  String benefits) {
         this.id = id;
         this.name = name;
         this.amount = amount;
         this.durationMonths = durationMonths;
         this.active = active;
+        this.benefits = benefits;
     }
 
     public Long getId() {
@@ -34,5 +37,9 @@ public class MembershipPlanResponse {
 
     public Boolean getActive() {
         return active;
+    }
+
+    public String getBenefits() {
+        return benefits;
     }
 }

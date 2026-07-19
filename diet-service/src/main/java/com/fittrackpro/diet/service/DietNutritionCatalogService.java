@@ -26,8 +26,16 @@ public class DietNutritionCatalogService {
 
     private void ensureDefaultFoods() {
         defaultFoods().forEach(item -> {
-            if (!foodCatalogItemRepository.existsByFoodNameIgnoreCase(item.getFoodName())) {
+            var existing = foodCatalogItemRepository.findByFoodNameIgnoreCase(item.getFoodName());
+            if (existing.isEmpty()) {
                 foodCatalogItemRepository.save(item);
+            } else if (hasMissingFullNutrition(existing.get())) {
+                FoodCatalogItem stored = existing.get();
+                stored.setCategory(firstPresent(stored.getCategory(), item.getCategory()));
+                stored.setCarbsPerUnit(firstPresent(stored.getCarbsPerUnit(), item.getCarbsPerUnit()));
+                stored.setFatPerUnit(firstPresent(stored.getFatPerUnit(), item.getFatPerUnit()));
+                stored.setFiberPerUnit(firstPresent(stored.getFiberPerUnit(), item.getFiberPerUnit()));
+                foodCatalogItemRepository.save(stored);
             }
         });
     }
@@ -107,7 +115,57 @@ public class DietNutritionCatalogService {
                 gram("Tomato", 0.9, 18, "100 g", ""),
                 gram("Cheese", 25, 402, "100 g", ""),
                 gram("Butter", 0.9, 717, "100 g", ""),
-                gram("Dark Chocolate", 4.9, 546, "100 g", "")
+                gram("Dark Chocolate", 4.9, 546, "100 g", ""),
+                gram("Egg Whites", 11, 52, "100 g", "egg white"),
+                gram("Turkey Breast", 29, 135, "100 g", "turkey"),
+                gram("Lean Beef", 26, 217, "100 g", "beef"),
+                gram("Tuna", 29, 132, "100 g", ""),
+                gram("Prawns", 24, 99, "100 g", "shrimp"),
+                gram("Whey Protein", 80, 400, "100 g", "protein powder"),
+                gram("Cottage Cheese", 11, 98, "100 g", ""),
+                gram("Low Fat Paneer", 20, 180, "100 g", "paneer low fat"),
+                gram("Moong Dal", 7, 105, "100 g cooked", ""),
+                gram("Masoor Dal", 9, 116, "100 g cooked", ""),
+                gram("Black Beans", 8.9, 132, "100 g cooked", ""),
+                gram("Green Peas", 5, 81, "100 g", ""),
+                gram("Corn", 3.4, 96, "100 g", ""),
+                gram("Millet", 3.5, 119, "100 g cooked", ""),
+                gram("Ragi", 7.3, 336, "100 g", ""),
+                gram("Whole Wheat Bread", 13, 247, "100 g", ""),
+                gram("Granola", 10, 471, "100 g", ""),
+                gram("Muesli", 11, 340, "100 g", ""),
+                gram("Peanut Chikki", 12, 450, "100 g", ""),
+                gram("Pistachios", 20, 560, "100 g", ""),
+                gram("Dates", 2.5, 282, "100 g", ""),
+                gram("Raisins", 3.1, 299, "100 g", ""),
+                gram("Blueberries", 0.7, 57, "100 g", ""),
+                gram("Strawberries", 0.7, 32, "100 g", ""),
+                gram("Pomegranate", 1.7, 83, "100 g", ""),
+                gram("Grapes", 0.7, 69, "100 g", ""),
+                gram("Pineapple", 0.5, 50, "100 g", ""),
+                gram("Kiwi", 1.1, 61, "100 g", ""),
+                gram("Beetroot", 1.6, 43, "100 g", ""),
+                gram("Cauliflower", 1.9, 25, "100 g", ""),
+                gram("Cabbage", 1.3, 25, "100 g", ""),
+                gram("Capsicum", 1, 31, "100 g", "bell pepper"),
+                gram("Mushrooms", 3.1, 22, "100 g", ""),
+                gram("Onion", 1.1, 40, "100 g", ""),
+                gram("Green Beans", 1.8, 31, "100 g", ""),
+                gram("Pumpkin", 1, 26, "100 g", ""),
+                gram("Olive Oil", 0, 884, "100 g", ""),
+                gram("Coconut Oil", 0, 862, "100 g", ""),
+                gram("Ghee", 0, 900, "100 g", ""),
+                gram("Hummus", 8, 166, "100 g", ""),
+                gram("Sambar", 3.5, 70, "100 g", ""),
+                gram("Dal Tadka", 6, 120, "100 g", ""),
+                gram("Vegetable Curry", 2, 95, "100 g", ""),
+                gram("Chicken Curry", 15, 180, "100 g", ""),
+                gram("Fish Curry", 14, 160, "100 g", ""),
+                gram("Biryani", 8, 180, "100 g", ""),
+                gram("Sprouts", 4, 30, "100 g", ""),
+                ml("Coconut Water", 0.7, 19, "100 ml", ""),
+                ml("Buttermilk", 3.3, 40, "100 ml", ""),
+                ml("Green Tea", 0, 1, "100 ml", "")
         );
     }
 
@@ -131,8 +189,13 @@ public class DietNutritionCatalogService {
 
     private FoodCatalogItem item(String foodName, double caloriesPerUnit, double proteinPerUnit,
                                  String quantityHint, String servingUnit, String quantityReference, String aliases) {
+        String category = inferCategory(foodName);
+        double fatPerUnit = estimateFatPerUnit(foodName, category, caloriesPerUnit);
+        double carbsPerUnit = Math.max(0, (caloriesPerUnit - (proteinPerUnit * 4) - (fatPerUnit * 9)) / 4);
+        double fiberPerUnit = estimateFiberPerUnit(category, servingUnit);
         return new FoodCatalogItem(foodName, caloriesPerUnit, proteinPerUnit,
-                quantityHint, servingUnit, quantityReference, aliases, null, null, null, null);
+                quantityHint, servingUnit, quantityReference, aliases, category,
+                roundMacro(carbsPerUnit), roundMacro(fatPerUnit), roundMacro(fiberPerUnit));
     }
 
     private FoodNutritionResponse toResponse(FoodCatalogItem item) {
@@ -158,6 +221,89 @@ public class DietNutritionCatalogService {
 
     private String normalize(String foodName) {
         return foodName.trim().toLowerCase(Locale.ROOT);
+    }
+
+    private boolean hasMissingFullNutrition(FoodCatalogItem item) {
+        return item.getCategory() == null || item.getCategory().isBlank()
+                || item.getCarbsPerUnit() == null
+                || item.getFatPerUnit() == null
+                || item.getFiberPerUnit() == null;
+    }
+
+    private <T> T firstPresent(T current, T fallback) {
+        return current != null ? current : fallback;
+    }
+
+    private String firstPresent(String current, String fallback) {
+        return current != null && !current.isBlank() ? current : fallback;
+    }
+
+    private String inferCategory(String foodName) {
+        String name = normalize(foodName);
+        if (name.contains("chicken") || name.contains("fish") || name.contains("egg")
+                || name.contains("tuna") || name.contains("prawns") || name.contains("beef")
+                || name.contains("turkey") || name.contains("whey") || name.contains("soy")) {
+            return "Protein";
+        }
+        if (name.contains("milk") || name.contains("curd") || name.contains("yogurt")
+                || name.contains("cheese") || name.contains("paneer")) {
+            return "Dairy";
+        }
+        if (name.contains("rice") || name.contains("oats") || name.contains("bread")
+                || name.contains("chapati") || name.contains("roti") || name.contains("pasta")
+                || name.contains("noodles") || name.contains("millet") || name.contains("ragi")
+                || name.contains("granola") || name.contains("muesli")) {
+            return "Grain";
+        }
+        if (name.contains("almonds") || name.contains("peanuts") || name.contains("cashews")
+                || name.contains("walnuts") || name.contains("seeds") || name.contains("butter")
+                || name.contains("oil") || name.contains("ghee") || name.contains("pistachios")) {
+            return "Fats";
+        }
+        if (name.contains("banana") || name.contains("apple") || name.contains("orange")
+                || name.contains("mango") || name.contains("watermelon") || name.contains("papaya")
+                || name.contains("avocado") || name.contains("dates") || name.contains("raisins")
+                || name.contains("berries") || name.contains("strawberries") || name.contains("grapes")
+                || name.contains("pineapple") || name.contains("kiwi") || name.contains("pomegranate")) {
+            return "Fruit";
+        }
+        if (name.contains("dal") || name.contains("beans") || name.contains("chickpeas")
+                || name.contains("lentils") || name.contains("peas") || name.contains("hummus")
+                || name.contains("sprouts")) {
+            return "Legume";
+        }
+        if (name.contains("tea") || name.contains("water") || name.contains("buttermilk")) {
+            return "Beverage";
+        }
+        return "Vegetable";
+    }
+
+    private double estimateFatPerUnit(String foodName, String category, double caloriesPerUnit) {
+        String name = normalize(foodName);
+        if ("Fats".equals(category)) {
+            return caloriesPerUnit / 12.0;
+        }
+        if ("Protein".equals(category) || "Dairy".equals(category)) {
+            return caloriesPerUnit / 40.0;
+        }
+        if (name.contains("avocado")) {
+            return caloriesPerUnit / 11.0;
+        }
+        return caloriesPerUnit / 100.0;
+    }
+
+    private double estimateFiberPerUnit(String category, String servingUnit) {
+        double base = switch (category) {
+            case "Fruit", "Vegetable", "Legume" -> 0.03;
+            case "Grain" -> 0.015;
+            case "Fats" -> 0.01;
+            default -> 0.0;
+        };
+        return "g".equals(servingUnit) || "ml".equals(servingUnit) ? base : base * 100;
+    }
+
+    private double roundMacro(double value) {
+        return Math.round(value * 1000.0) / 1000.0;
     }
 
 }

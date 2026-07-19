@@ -96,7 +96,8 @@ const emptyAdminAccountForm = {
   gymCode: "",
   experienceYears: "",
   specialization: "",
-  rating: ""
+  rating: "",
+  trainerApproved: true
 };
 
 const emptyAdminGymForm = {
@@ -121,10 +122,6 @@ const emptySupportForm = {
   name: "",
   email: "",
   subject: "",
-  message: ""
-};
-
-const emptyChatForm = {
   message: ""
 };
 
@@ -165,16 +162,11 @@ function App() {
   const [workoutPlanForm, setWorkoutPlanForm] = useState(emptyWorkoutPlanForm);
   const [dietPlanForm, setDietPlanForm] = useState(emptyDietPlanForm);
   const [supportForm, setSupportForm] = useState(emptySupportForm);
-  const [chatForm, setChatForm] = useState(emptyChatForm);
-  const [chatMessages, setChatMessages] = useState([
-    {
-      sender: "bot",
-      text: "Ask me about FitTrack Pro workflows, trainer codes, OTP reset, diet logs, workouts, or notifications."
-    }
-  ]);
-  const [chatOpen, setChatOpen] = useState(false);
   const [showForgotPassword, setShowForgotPassword] = useState(false);
   const [isEditingProfile, setIsEditingProfile] = useState(false);
+  const [upiPaymentRequest, setUpiPaymentRequest] = useState(null);
+  const [upiReference, setUpiReference] = useState("");
+  const [upiPaymentResolver, setUpiPaymentResolver] = useState(null);
 
   useEffect(() => {
     fetchTrainerOptions();
@@ -196,6 +188,10 @@ function App() {
 
   useEffect(() => {
     if (!session) {
+      return;
+    }
+    if (session.role === "TRAINER" && session.trainerApproved === false) {
+      setCurrentSection("home");
       return;
     }
     loadCatalogs();
@@ -230,7 +226,7 @@ function App() {
       { key: "support", label: "Support" },
       { key: "notifications", label: "Notifications" }
     ];
-    if (session?.role === "USER") {
+    if (session?.role === "USER" && (membershipStatus?.gymMember || profile?.personalUse === false)) {
       base.splice(2, 0, { key: "membership", label: "Membership" });
     }
     if (session?.role === "TRAINER") {
@@ -243,7 +239,7 @@ function App() {
       ];
     }
     return base;
-  }, [session]);
+  }, [session, membershipStatus?.gymMember, profile?.personalUse]);
 
   const weeklyProgress = weeklyAnalytics?.progress ?? [];
   const viewedUser = users.find((item) => String(item.id) === String(viewedUserId));
@@ -270,6 +266,7 @@ function App() {
       || authForm.gymCode.trim()
   );
   const passwordMeetsPolicy = validatePasswordPolicy(authForm.password);
+  const trainerApprovalPending = session?.role === "TRAINER" && session.trainerApproved === false;
   async function api(path, options = {}) {
     const headers = {
       ...(options.body ? { "Content-Type": "application/json" } : {}),
@@ -384,6 +381,9 @@ function App() {
     if (lower.includes("mail") || lower.includes("smtp")) {
       return "Email service is not available right now. Please try again later.";
     }
+    if (lower.includes("bad credentials") || lower.includes("invalid email or password")) {
+      return "Invalid email or password.";
+    }
     return text || "Request failed.";
   }
 
@@ -393,6 +393,12 @@ function App() {
 
   function showGlobalStatus(message, tone = "info") {
     setStatus({ message, tone, section: "home" });
+  }
+
+  function switchAuthMode(nextMode) {
+    setAuthMode(nextMode);
+    setStatus(null);
+    setShowForgotPassword(false);
   }
 
   function shouldShowStatus() {
@@ -429,11 +435,13 @@ function App() {
     try {
       const response = await fetchWithRetry(`${API_BASE}/auth/gyms`, {}, 1);
       if (response.ok) {
-        setGymOptions(await response.json());
+        setGymOptions(resolveGymOptions(await response.json()));
+        return;
       }
     } catch (_error) {
-      setGymOptions([]);
+      // Use local defaults while the backend/gateway is starting so signup is not blocked.
     }
+    setGymOptions(defaultGymOptions());
   }
 
   async function fetchMembershipPlans() {
@@ -594,22 +602,31 @@ function App() {
         return response.json();
       });
 
-      setSession(result);
-      if (authMode === "register" && result.role === "USER" && !authForm.personalUse) {
+      const requiresFirstMembershipPayment = authMode === "register" && result.role === "USER" && !authForm.personalUse;
+      if (requiresFirstMembershipPayment) {
         await activateMembership(result.id, authForm.membershipPlanId);
       }
+      setSession(result);
       const nextSection = sectionForRole(result.role);
       setCurrentSection(nextSection);
-      pushRoleRoute(result.role);
+      if (result.role === "TRAINER" && result.trainerApproved === false) {
+        window.history.pushState({}, "", "/trainer/pending-approval");
+      } else {
+        pushRoleRoute(result.role);
+      }
       setAuthForm(emptyAuthForm);
       setShowForgotPassword(false);
       setForgotPasswordForm(emptyForgotPasswordForm);
       showGlobalStatus(
-        authMode === "login"
+        result.role === "TRAINER" && result.trainerApproved === false
+          ? "Trainer approval is pending."
+          : authMode === "login"
           ? "Logged in successfully."
           : result.role === "TRAINER"
-            ? `Trainer account created. Share your trainer code: ${result.trainerCode || "will appear after refresh"}.`
-            : "Account created successfully.",
+            ? "Trainer account created. Please wait for admin approval."
+            : requiresFirstMembershipPayment
+              ? "Payment completed. Account created successfully."
+              : "Account created successfully.",
         "success"
       );
     } catch (error) {
@@ -634,7 +651,7 @@ function App() {
       return response.json();
     });
 
-    const verifyPayload = await resolveRazorpayPayment(orderResponse);
+    const verifyPayload = await resolveUpiDemoPayment(orderResponse);
     const statusResponse = await fetch(`${API_BASE}/auth/payments/razorpay/verify`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -648,33 +665,36 @@ function App() {
     setMembershipStatus(statusResponse);
   }
 
-  function resolveRazorpayPayment(order) {
-    if (!window.Razorpay) {
-      return Promise.resolve({
-        orderId: order.orderId,
-        paymentId: `pay_demo_${Date.now()}`,
-        signature: "demo_signature"
-      });
-    }
+  function resolveUpiDemoPayment(order) {
     return new Promise((resolve, reject) => {
-      const checkout = new window.Razorpay({
-        key: import.meta.env.VITE_RAZORPAY_KEY_ID || "rzp_test_local",
-        amount: order.amount,
-        currency: order.currency,
-        name: "FitTrack Pro",
-        description: "Gym membership activation",
-        order_id: order.orderId,
-        handler: (response) => resolve({
-          orderId: response.razorpay_order_id,
-          paymentId: response.razorpay_payment_id,
-          signature: response.razorpay_signature
-        }),
-        modal: {
-          ondismiss: () => reject(new Error("Payment cancelled. You can retry from membership renewal."))
-        }
-      });
-      checkout.open();
+      setUpiReference("");
+      setUpiPaymentRequest(order);
+      setUpiPaymentResolver({ resolve, reject });
     });
+  }
+
+  function handleUpiPaymentConfirm(event) {
+    event.preventDefault();
+    const reference = upiReference.trim();
+    if (reference.length < 6) {
+      showStatus("Enter the UPI transaction/reference id after paying Rs.1.", "error");
+      return;
+    }
+    upiPaymentResolver?.resolve({
+      orderId: upiPaymentRequest.orderId,
+      paymentId: reference,
+      signature: null
+    });
+    setUpiPaymentRequest(null);
+    setUpiPaymentResolver(null);
+    setUpiReference("");
+  }
+
+  function handleUpiPaymentCancel() {
+    upiPaymentResolver?.reject(new Error("Payment cancelled. Complete the Rs.1 UPI payment to activate membership."));
+    setUpiPaymentRequest(null);
+    setUpiPaymentResolver(null);
+    setUpiReference("");
   }
 
   async function handleAdminAccountSave(event) {
@@ -688,7 +708,8 @@ function App() {
         gymCode: adminAccountForm.role === "TRAINER" ? adminAccountForm.gymCode : null,
         experienceYears: adminAccountForm.role === "TRAINER" ? numberOrNull(adminAccountForm.experienceYears) : null,
         specialization: adminAccountForm.role === "TRAINER" ? adminAccountForm.specialization : null,
-        rating: adminAccountForm.role === "TRAINER" ? numberOrNull(adminAccountForm.rating) : null
+        rating: adminAccountForm.role === "TRAINER" ? numberOrNull(adminAccountForm.rating) : null,
+        trainerApproved: adminAccountForm.role === "TRAINER" ? adminAccountForm.trainerApproved !== false : true
       };
       const isEdit = Boolean(adminAccountForm.id);
       await api(`/auth/admin/accounts${isEdit ? `/${adminAccountForm.id}` : ""}`, {
@@ -698,6 +719,16 @@ function App() {
       setAdminAccountForm(emptyAdminAccountForm);
       await fetchAdminAccounts();
       showStatus(isEdit ? "Account updated successfully." : "Account added successfully.", "success");
+    } catch (error) {
+      showStatus(error.message, "error");
+    }
+  }
+
+  async function handleApproveTrainer(accountId) {
+    try {
+      await api(`/auth/admin/accounts/${accountId}/approve-trainer`, { method: "PUT" });
+      await fetchAdminAccounts();
+      showStatus("Trainer approved successfully.", "success");
     } catch (error) {
       showStatus(error.message, "error");
     }
@@ -745,7 +776,7 @@ function App() {
         method: isEdit ? "PUT" : "POST",
         body: JSON.stringify({
           name: membershipPlanForm.name,
-          amount: Number(membershipPlanForm.amount),
+          amount: 1,
           durationMonths: Number(membershipPlanForm.durationMonths),
           active: membershipPlanForm.active !== false
         })
@@ -958,7 +989,7 @@ function App() {
     }
   }
 
-  async function handleWorkoutComplete(workoutId) {
+  async function handleWorkoutComplete(workoutId, reload = true, completionDate = selectedDate) {
     try {
       await api("/workouts/complete", {
         method: "POST",
@@ -966,10 +997,40 @@ function App() {
           userId: Number(viewedUserId),
           workoutId,
           completed: true,
-          date: selectedDate
+          date: completionDate
         })
       });
       showStatus("Workout marked as completed.", "success");
+      if (reload) {
+        await loadDashboard(viewedUserId, selectedDate);
+      }
+    } catch (error) {
+      showStatus(error.message, "error");
+    }
+  }
+
+  async function handleSelfWorkoutLog(event) {
+    event.preventDefault();
+    try {
+      const workoutPlan = await api("/workouts/create", {
+        method: "POST",
+        body: JSON.stringify({
+          trainerId: session.id,
+          userId: session.id,
+          workoutName: workoutPlanForm.workoutName,
+          description: workoutPlanForm.description || "Self logged workout",
+          duration: Number(workoutPlanForm.duration || 30),
+          difficulty: workoutPlanForm.difficulty,
+          assignedDate: workoutPlanForm.assignedDate,
+          category: workoutPlanForm.category,
+          mainMuscleTarget: workoutPlanForm.mainMuscleTarget,
+          estimatedCaloriesBurned: numberOrNull(workoutPlanForm.estimatedCaloriesBurned),
+          equipmentNeeded: workoutPlanForm.equipmentNeeded
+        })
+      });
+      await handleWorkoutComplete(workoutPlan.id, false, workoutPlanForm.assignedDate);
+      setWorkoutPlanForm({ ...emptyWorkoutPlanForm, assignedDate: selectedDate });
+      showStatus("Workout logged successfully.", "success");
       await loadDashboard(viewedUserId, selectedDate);
     } catch (error) {
       showStatus(error.message, "error");
@@ -1100,44 +1161,6 @@ function App() {
     }
   }
 
-  async function handleChatSubmit(event) {
-    event.preventDefault();
-    const message = chatForm.message.trim();
-    if (!message) {
-      return;
-    }
-    setChatMessages((current) => [...current, { sender: "user", text: message }]);
-    setChatForm(emptyChatForm);
-    try {
-      const response = await api("/chatbot/message", {
-        method: "POST",
-        body: JSON.stringify({
-          message,
-          section: currentSection,
-          role: session?.role,
-          userId: Number(viewedUserId || session?.id)
-        }),
-        retries: 2
-      });
-      setChatMessages((current) => [
-        ...current,
-        {
-          sender: "bot",
-          text: response.answer,
-          suggestions: response.suggestions || []
-        }
-      ]);
-    } catch (error) {
-      setChatMessages((current) => [
-        ...current,
-        {
-          sender: "bot",
-          text: `Chatbot could not respond right now: ${error.message}`
-        }
-      ]);
-    }
-  }
-
   function logout() {
     setSession(null);
     setCurrentSection("home");
@@ -1162,9 +1185,6 @@ function App() {
     setWorkoutPlanForm(emptyWorkoutPlanForm);
     setDietPlanForm(emptyDietPlanForm);
     setSupportForm(emptySupportForm);
-    setChatForm(emptyChatForm);
-    setChatMessages([]);
-    setChatOpen(false);
     setForgotPasswordForm(emptyForgotPasswordForm);
     setAdminAccountForm(emptyAdminAccountForm);
     setAdminGymForm(emptyAdminGymForm);
@@ -1173,10 +1193,74 @@ function App() {
     showGlobalStatus("Signed out successfully.", "success");
   }
 
+  function renderUpiPaymentModal() {
+    if (!upiPaymentRequest) {
+      return null;
+    }
+    const qrSrc = upiPaymentRequest.qrImageUrl || `/assets/admin-upi-qr.jpeg`;
+    return (
+      <div className="payment-modal-backdrop" role="dialog" aria-modal="true" aria-label="UPI membership payment">
+        <section className="payment-modal">
+          <div className="section-head">
+            <h2>Pay Rs.1 by UPI</h2>
+            <p>Scan the admin QR or open the Rs.1 UPI link, then enter the UPI transaction/reference id.</p>
+          </div>
+          <div className="payment-grid">
+            <div className="payment-qr-card">
+              <img src={qrSrc} alt="Admin UPI payment QR code" />
+              <a className="inline-action" href={upiPaymentRequest.upiPaymentUri} target="_blank" rel="noreferrer">
+                Open UPI app
+              </a>
+            </div>
+            <div className="payment-details">
+              <div className="info-strip stacked">
+                <div>
+                  <span>Payee</span>
+                  <strong>{upiPaymentRequest.payeeName || "Jayasai Deepika"}</strong>
+                </div>
+                <div>
+                  <span>UPI ID</span>
+                  <strong>{upiPaymentRequest.upiId || "e.jayasaideepika@oksbi"}</strong>
+                </div>
+                <div>
+                  <span>Amount</span>
+                  <strong>Rs.{upiPaymentRequest.amount || 1}</strong>
+                </div>
+                <div>
+                  <span>Order</span>
+                  <strong>{upiPaymentRequest.orderId}</strong>
+                </div>
+              </div>
+              <form className="form-grid" onSubmit={handleUpiPaymentConfirm}>
+                <label className="full-span">
+                  UPI transaction / reference id
+                  <input
+                    value={upiReference}
+                    onChange={(event) => setUpiReference(event.target.value)}
+                    placeholder="Example: 426912345678"
+                    required
+                  />
+                </label>
+                <button className="primary-action full-span" type="submit">I paid Rs.1</button>
+                <button className="ghost-action full-span" type="button" onClick={handleUpiPaymentCancel}>
+                  Cancel payment
+                </button>
+              </form>
+            </div>
+          </div>
+          <div className="inline-note">
+            Demo note: this app stores payment success after you confirm the UPI reference id. The Open UPI app link carries the Rs.1 amount; real bank settlement verification needs a PSP/gateway webhook.
+          </div>
+        </section>
+      </div>
+    );
+  }
+
   if (!session) {
     return (
-      <div className="auth-layout">
-        <section className="auth-hero">
+      <>
+        <div className="auth-layout">
+          <section className="auth-hero">
           <p className="brand-mark">FitTrack Pro Dashboard</p>
           <h1>Health tracking that feels organized, guided, and real.</h1>
           <p>
@@ -1189,12 +1273,12 @@ function App() {
               <HeroPoint title="Smarter logging" text="Food lookup and guided forms reduce manual entry." />
             </div>
           )}
-        </section>
+          </section>
 
-        <section className="auth-panel">
+          <section className="auth-panel">
           <div className="auth-toggle">
-            <button className={authMode === "login" ? "active" : ""} onClick={() => setAuthMode("login")}>Login</button>
-            <button className={authMode === "register" ? "active" : ""} onClick={() => setAuthMode("register")}>Register</button>
+            <button className={authMode === "login" ? "active" : ""} onClick={() => switchAuthMode("login")}>Login</button>
+            <button className={authMode === "register" ? "active" : ""} onClick={() => switchAuthMode("register")}>Register</button>
           </div>
 
           {authMode === "login" && showForgotPassword && (
@@ -1325,7 +1409,7 @@ function App() {
                             <option value="">Select plan</option>
                             {membershipPlans.map((plan) => (
                               <option key={plan.id} value={plan.id}>
-                                {plan.name} - Rs.{plan.amount} - {plan.durationMonths} month(s)
+                                {plan.name} - Rs.1 demo - {plan.durationMonths} month(s)
                               </option>
                             ))}
                           </select>
@@ -1338,6 +1422,14 @@ function App() {
                       <input
                         value={authForm.age}
                         onChange={(event) => setAuthForm({ ...authForm, age: event.target.value })}
+                      />
+                    </label>
+                    <label>
+                      Height (cm)
+                      <input
+                        value={authForm.height}
+                        onChange={(event) => setAuthForm({ ...authForm, height: event.target.value })}
+                        placeholder="Example: 170"
                       />
                     </label>
                     <label>
@@ -1422,6 +1514,57 @@ function App() {
           </div>
 
           {shouldShowStatus() && <StatusBanner status={status} />}
+          </section>
+        </div>
+        {renderUpiPaymentModal()}
+      </>
+    );
+  }
+
+  if (trainerApprovalPending) {
+    return (
+      <div className="auth-layout approval-layout">
+        <section className="auth-hero">
+          <p className="brand-mark">FitTrack Pro Trainer</p>
+          <h1>Your trainer account is waiting for admin approval.</h1>
+          <p>
+            You can use these credentials again later. This screen will stay here until an admin approves your trainer account.
+          </p>
+          <div className="hero-points">
+            <HeroPoint title="Account received" text="Your registration details and selected gym are saved." />
+            <HeroPoint title="Admin review" text="An admin must approve trainer access before the dashboard opens." />
+            <HeroPoint title="After approval" text="Login will take you to the trainer home page with member selection and dashboard views." />
+          </div>
+        </section>
+
+        <section className="auth-panel approval-panel">
+          <div className="content-stack">
+            <div className="info-strip stacked">
+              <div>
+                <span>Name</span>
+                <strong>{session.name}</strong>
+              </div>
+              <div>
+                <span>Email</span>
+                <strong>{session.email}</strong>
+              </div>
+              <div>
+                <span>Gym</span>
+                <strong>{session.gymName || session.gymCode || "Selected gym"}</strong>
+              </div>
+              <div>
+                <span>Status</span>
+                <strong>Pending admin approval</strong>
+              </div>
+            </div>
+            <div className="inline-note">
+              Need help? Email <strong>jayasaideepika8@gmail.com</strong>.
+            </div>
+            {shouldShowStatus() && <StatusBanner status={status} />}
+            <button className="ghost-action full-span" type="button" onClick={logout}>
+              Logout
+            </button>
+          </div>
         </section>
       </div>
     );
@@ -1593,8 +1736,8 @@ function App() {
                   <input value={membershipPlanForm.name} onChange={(event) => setMembershipPlanForm({ ...membershipPlanForm, name: event.target.value })} required />
                 </label>
                 <label>
-                  Amount (Rs.)
-                  <input type="number" min="1" value={membershipPlanForm.amount} onChange={(event) => setMembershipPlanForm({ ...membershipPlanForm, amount: event.target.value })} required />
+                  Demo amount (Rs.)
+                  <input type="number" min="1" max="1" value="1" disabled required />
                 </label>
                 <label>
                   Duration months
@@ -1621,7 +1764,8 @@ function App() {
                   <article key={plan.id} className="list-card">
                     <div>
                       <h3>{plan.name}</h3>
-                      <p>Rs.{plan.amount} - {plan.durationMonths} month(s) - {plan.active ? "Enabled" : "Disabled"}</p>
+                      <p>Rs.1 demo - {plan.durationMonths} month(s) - {plan.active ? "Enabled" : "Disabled"}</p>
+                      <p>{plan.benefits || membershipBenefits(plan)}</p>
                     </div>
                     <div className="list-meta">
                       <button className="inline-action" type="button" onClick={() => setMembershipPlanForm(plan)}>
@@ -1678,6 +1822,14 @@ function App() {
                       Rating
                       <input value={adminAccountForm.rating || ""} onChange={(event) => setAdminAccountForm({ ...adminAccountForm, rating: event.target.value })} />
                     </label>
+                    <label className="checkbox-label">
+                      <input
+                        type="checkbox"
+                        checked={adminAccountForm.trainerApproved !== false}
+                        onChange={(event) => setAdminAccountForm({ ...adminAccountForm, trainerApproved: event.target.checked })}
+                      />
+                      Approved trainer
+                    </label>
                   </>
                 )}
                 <label>
@@ -1711,9 +1863,17 @@ function App() {
                       {account.trainerCode && <p>Trainer code: {account.trainerCode}</p>}
                       {account.gymName && <p>Gym: {account.gymName} ({account.gymCode})</p>}
                       {account.specialization && <p>{account.specialization} - {account.experienceYears || 0} yrs - {account.rating || 4.5} rating</p>}
+                      {account.role === "TRAINER" && (
+                        <p>Status: {account.trainerApproved === false ? "Pending admin approval" : "Approved"}</p>
+                      )}
                     </div>
                     <div className="list-meta">
                       <span>{account.role}</span>
+                      {account.role === "TRAINER" && account.trainerApproved === false && (
+                        <button className="inline-action" type="button" onClick={() => handleApproveTrainer(account.id)}>
+                          Approve
+                        </button>
+                      )}
                       <button className="inline-action" type="button" onClick={() => setAdminAccountForm({
                         id: account.id,
                         name: account.name,
@@ -1723,7 +1883,8 @@ function App() {
                         gymCode: account.gymCode || "",
                         experienceYears: account.experienceYears || "",
                         specialization: account.specialization || "",
-                        rating: account.rating || ""
+                        rating: account.rating || "",
+                        trainerApproved: account.trainerApproved !== false
                       })}>
                         Edit
                       </button>
@@ -1839,13 +2000,14 @@ function App() {
                 </div>
               </div>
             </SectionPanel>
-            <SectionPanel title={membershipStatus?.active === false ? "Renew membership" : "Membership plans"} subtitle="Choose a plan and complete Razorpay checkout">
+            <SectionPanel title={membershipStatus?.active === false ? "Renew membership" : "Membership plans"} subtitle="Choose a plan and complete the Rs.1 UPI demo payment">
               <div className="list-stack compact">
                 {membershipPlans.map((plan) => (
                   <article key={plan.id} className="list-card">
                     <div>
                       <h3>{plan.name}</h3>
-                      <p>Rs.{plan.amount} for {plan.durationMonths} month(s)</p>
+                      <p>Rs.1 demo payment for {plan.durationMonths} month(s)</p>
+                      <p>{plan.benefits || membershipBenefits(plan)}</p>
                     </div>
                     <div className="list-meta">
                       <button className="inline-action" type="button" onClick={() => handleMembershipRenew(plan.id)}>
@@ -1944,6 +2106,74 @@ function App() {
                     </div>
                   </div>
                   <button className="primary-action full-span" type="submit">Assign workout</button>
+                </form>
+              </SectionPanel>
+            )}
+
+            {session.role === "USER" && isOwnDashboard && (
+              <SectionPanel title="Log your workout" subtitle="Choose a workout from the catalog and save it for today">
+                <form className="form-grid" onSubmit={handleSelfWorkoutLog}>
+                  <label>
+                    Workout
+                    <select
+                      value={workoutPlanForm.workoutName}
+                      onChange={(event) => applyWorkoutSelection(event.target.value)}
+                      required
+                    >
+                      <option value="">Select workout</option>
+                      {workoutCatalog.map((workout) => (
+                        <option key={workout.workoutName} value={workout.workoutName}>
+                          {workout.workoutName} - {workout.category} - {workout.difficulty}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <label>
+                    Date
+                    <input
+                      type="date"
+                      value={workoutPlanForm.assignedDate}
+                      onChange={(event) => setWorkoutPlanForm({ ...workoutPlanForm, assignedDate: event.target.value })}
+                      required
+                    />
+                  </label>
+                  <label>
+                    Duration (minutes)
+                    <input
+                      type="number"
+                      min="1"
+                      value={workoutPlanForm.duration}
+                      onChange={(event) => setWorkoutPlanForm({ ...workoutPlanForm, duration: event.target.value })}
+                      placeholder="30"
+                    />
+                  </label>
+                  <label>
+                    Difficulty
+                    <select value={workoutPlanForm.difficulty} onChange={(event) => setWorkoutPlanForm({ ...workoutPlanForm, difficulty: event.target.value })}>
+                      <option value="BEGINNER">Beginner</option>
+                      <option value="INTERMEDIATE">Intermediate</option>
+                      <option value="ADVANCED">Advanced</option>
+                    </select>
+                  </label>
+                  <div className="info-strip full-span">
+                    <div>
+                      <span>Category</span>
+                      <strong>{workoutPlanForm.category || "--"}</strong>
+                    </div>
+                    <div>
+                      <span>Suggested sets / duration</span>
+                      <strong>{workoutPlanForm.mainMuscleTarget || "--"}</strong>
+                    </div>
+                    <div>
+                      <span>Equipment</span>
+                      <strong>{workoutPlanForm.equipmentNeeded || "--"}</strong>
+                    </div>
+                    <div>
+                      <span>Calories burned</span>
+                      <strong>{formatNumber(workoutPlanForm.estimatedCaloriesBurned)}</strong>
+                    </div>
+                  </div>
+                  <button className="primary-action full-span" type="submit">Save workout log</button>
                 </form>
               </SectionPanel>
             )}
@@ -2265,14 +2495,7 @@ function App() {
           </div>
         )}
       </main>
-      <ChatbotWidget
-        chatOpen={chatOpen}
-        setChatOpen={setChatOpen}
-        chatMessages={chatMessages}
-        chatForm={chatForm}
-        setChatForm={setChatForm}
-        onSubmit={handleChatSubmit}
-      />
+      {renderUpiPaymentModal()}
     </div>
   );
 }
@@ -2420,48 +2643,6 @@ function HomeSection({ dailyAnalytics, profile, weeklyProgress, session, viewedU
           </div>
         )}
       </SectionPanel>
-    </div>
-  );
-}
-
-function ChatbotWidget({ chatOpen, setChatOpen, chatMessages, chatForm, setChatForm, onSubmit }) {
-  return (
-    <div className={`chatbot-widget ${chatOpen ? "open" : ""}`}>
-      {chatOpen && (
-        <section className="chatbot-panel" aria-label="FitTrack Pro chatbot">
-          <div className="chatbot-head">
-            <div>
-              <strong>FitTrack Assistant</strong>
-              <span>REST chatbot</span>
-            </div>
-            <button type="button" className="inline-action" onClick={() => setChatOpen(false)}>Close</button>
-          </div>
-          <div className="chatbot-messages">
-            {chatMessages.map((message, index) => (
-              <div key={`${message.sender}-${index}`} className={`chat-message ${message.sender}`}>
-                <p>{message.text}</p>
-                {message.suggestions?.length > 0 && (
-                  <div className="chat-suggestions">
-                    {message.suggestions.map((suggestion) => <span key={suggestion}>{suggestion}</span>)}
-                  </div>
-                )}
-              </div>
-            ))}
-          </div>
-          <form className="chatbot-form" onSubmit={onSubmit}>
-            <input
-              aria-label="Chatbot message"
-              value={chatForm.message}
-              onChange={(event) => setChatForm({ message: event.target.value })}
-              placeholder="Ask about OTP, trainer code, diet..."
-            />
-            <button className="primary-action" type="submit">Send</button>
-          </form>
-        </section>
-      )}
-      <button type="button" className="chatbot-toggle" onClick={() => setChatOpen((current) => !current)}>
-        AI
-      </button>
     </div>
   );
 }
@@ -2617,6 +2798,20 @@ function validatePasswordPolicy(password) {
   return /[A-Z]/.test(password) && /\d/.test(password) && /[^A-Za-z0-9]/.test(password);
 }
 
+function membershipBenefits(plan) {
+  const name = String(plan?.name || "").trim().toLowerCase();
+  if (name === "standard") {
+    return "Everything in Basic, 3-month trainer continuity, extended progress history, workout and diet plan reviews.";
+  }
+  if (name === "premium") {
+    return "Everything in Standard, 6-month membership, priority trainer follow-up, richer progress comparison, diet adherence tracking.";
+  }
+  if (name === "elite") {
+    return "Everything in Premium, 12-month membership, long-term transformation tracking, highest priority support, full trainer-led planning.";
+  }
+  return "Gym access under selected trainer, member profile, BMI dashboard, workout log, diet log, notifications, and progress analytics.";
+}
+
 function buildWeeklyChartData(weeklyProgress) {
   return weeklyProgress.map((item) => {
     return {
@@ -2676,23 +2871,62 @@ function resolveCatalog(result, fallback) {
   return result.value;
 }
 
+function resolveGymOptions(gyms) {
+  const defaults = defaultGymOptions();
+  if (!Array.isArray(gyms) || gyms.length === 0) {
+    return defaults;
+  }
+  const merged = new Map(defaults.map((gym) => [normalizeCode(gym.gymCode), gym]));
+  gyms
+    .filter((gym) => gym?.gymCode && gym?.gymName && gym.active !== false)
+    .forEach((gym) => merged.set(normalizeCode(gym.gymCode), gym));
+  return Array.from(merged.values()).sort((first, second) => first.gymName.localeCompare(second.gymName));
+}
+
+function defaultGymOptions() {
+  return [
+    { gymCode: "IP101", gymName: "Iron Pulse Fitness" },
+    { gymCode: "TS102", gymName: "Titan Strength Club" },
+    { gymCode: "FZ103", gymName: "FlexZone Gym" },
+    { gymCode: "EM104", gymName: "Elite Muscle Factory" },
+    { gymCode: "BM105", gymName: "Beast Mode Fitness" },
+    { gymCode: "PC106", gymName: "PowerCore Gym" },
+    { gymCode: "UF107", gymName: "UrbanFit Studio" },
+    { gymCode: "AS108", gymName: "Alpha Strength Arena" },
+    { gymCode: "ZH109", gymName: "Zenith Fitness Hub" },
+    { gymCode: "SI110", gymName: "Spartan Iron Club" }
+  ].sort((first, second) => first.gymName.localeCompare(second.gymName));
+}
+
 function defaultFoodCatalog() {
   return [
-    foodItem("Egg", 70, 6, "Enter quantity as number of large eggs", "large egg", "1 large egg"),
-    foodItem("Chicken Breast", 1.65, 0.31, "Enter quantity in grams", "g", "100 g"),
-    foodItem("Fish (Salmon)", 2.08, 0.2, "Enter quantity in grams", "g", "100 g"),
-    foodItem("Paneer", 2.65, 0.18, "Enter quantity in grams", "g", "100 g"),
-    foodItem("Tofu", 1.44, 0.15, "Enter quantity in grams", "g", "100 g"),
-    foodItem("Milk", 0.42, 0.034, "Enter quantity in milliliters", "ml", "100 ml"),
-    foodItem("White Rice", 1.3, 0.024, "Enter quantity in grams", "g", "100 g cooked"),
-    foodItem("Chapati", 120, 3, "Enter quantity as number of medium chapatis", "medium chapati", "1 medium"),
-    foodItem("Banana", 105, 1.3, "Enter quantity as number of medium bananas", "medium banana", "1 medium"),
-    foodItem("Oats", 3.89, 0.17, "Enter quantity in grams", "g", "100 g")
+    foodItem("Egg", 70, 6, "Enter quantity as number of large eggs", "large egg", "1 large egg", "Protein", 0.6, 5, 0),
+    foodItem("Chicken Breast", 1.65, 0.31, "Enter quantity in grams", "g", "100 g", "Protein", 0, 0.036, 0),
+    foodItem("Fish (Salmon)", 2.08, 0.2, "Enter quantity in grams", "g", "100 g", "Protein", 0, 0.13, 0),
+    foodItem("Paneer", 2.65, 0.18, "Enter quantity in grams", "g", "100 g", "Dairy", 0.012, 0.20, 0),
+    foodItem("Tofu", 1.44, 0.15, "Enter quantity in grams", "g", "100 g", "Protein", 0.028, 0.087, 0.023),
+    foodItem("Milk", 0.42, 0.034, "Enter quantity in milliliters", "ml", "100 ml", "Dairy", 0.05, 0.01, 0),
+    foodItem("White Rice", 1.3, 0.024, "Enter quantity in grams", "g", "100 g cooked", "Grain", 0.28, 0.003, 0.004),
+    foodItem("Chapati", 120, 3, "Enter quantity as number of medium chapatis", "medium chapati", "1 medium", "Grain", 18, 3.7, 3),
+    foodItem("Banana", 105, 1.3, "Enter quantity as number of medium bananas", "medium banana", "1 medium", "Fruit", 27, 0.4, 3.1),
+    foodItem("Oats", 3.89, 0.17, "Enter quantity in grams", "g", "100 g", "Grain", 0.663, 0.069, 0.106)
   ];
 }
 
-function foodItem(foodName, caloriesPerUnit, proteinPerUnit, quantityHint, servingUnit, quantityReference) {
-  return { foodName, caloriesPerUnit, proteinPerUnit, quantityHint, servingUnit, quantityReference };
+function foodItem(foodName, caloriesPerUnit, proteinPerUnit, quantityHint, servingUnit, quantityReference,
+  category, carbsPerUnit, fatPerUnit, fiberPerUnit) {
+  return {
+    foodName,
+    caloriesPerUnit,
+    proteinPerUnit,
+    quantityHint,
+    servingUnit,
+    quantityReference,
+    category,
+    carbsPerUnit,
+    fatPerUnit,
+    fiberPerUnit
+  };
 }
 
 function defaultWorkoutCatalog() {

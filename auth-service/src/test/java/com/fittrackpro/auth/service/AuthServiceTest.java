@@ -86,6 +86,7 @@ class AuthServiceTest {
         assertEquals("jwt-token", response.getToken());
         assertEquals(Role.TRAINER, response.getRole());
         assertEquals("FTP-TR-0001", response.getTrainerCode());
+        assertEquals(false, response.getTrainerApproved());
         verify(userProfileProvisioningService).provisionProfile(any(AppUser.class), any(),
                 any(UserProfileProvisioningService.RegisterRequestSource.class), any(Boolean.class));
     }
@@ -108,7 +109,7 @@ class AuthServiceTest {
         matchingTrainer.setGymName("PowerCore Gym");
 
         when(gymRepository.existsById(any(String.class))).thenReturn(true);
-        when(appUserRepository.findByRoleAndGymCodeIgnoreCase(Role.TRAINER, "PC106")).thenReturn(List.of(matchingTrainer));
+        when(appUserRepository.findApprovedTrainersByGymCode(Role.TRAINER, "PC106")).thenReturn(List.of(matchingTrainer));
 
         var trainers = authService.getTrainerOptions("pc106");
 

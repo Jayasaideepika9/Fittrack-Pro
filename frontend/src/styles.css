@@ -201,6 +201,16 @@ textarea {
   min-height: 140px;
 }
 
+.checkbox-label {
+  align-items: center;
+  flex-direction: row;
+  gap: 10px;
+}
+
+.checkbox-label input {
+  width: auto;
+}
+
 .primary-action,
 .ghost-action,
 .inline-action {
@@ -438,6 +448,55 @@ textarea {
   color: var(--muted);
 }
 
+.payment-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: rgba(15, 23, 42, 0.52);
+}
+
+.payment-modal {
+  width: min(860px, 100%);
+  max-height: calc(100vh - 48px);
+  overflow: auto;
+  padding: 24px;
+  border-radius: 28px;
+  background: rgba(255, 255, 255, 0.98);
+  box-shadow: 0 30px 90px rgba(15, 23, 42, 0.28);
+}
+
+.payment-grid {
+  display: grid;
+  grid-template-columns: minmax(220px, 320px) 1fr;
+  gap: 18px;
+  align-items: start;
+}
+
+.payment-qr-card {
+  display: grid;
+  gap: 12px;
+  justify-items: center;
+  padding: 18px;
+  border-radius: 22px;
+  background: rgba(21, 38, 56, 0.05);
+}
+
+.payment-qr-card img {
+  width: min(260px, 100%);
+  aspect-ratio: 1;
+  object-fit: contain;
+  border-radius: 12px;
+  background: #fff;
+}
+
+.payment-details {
+  display: grid;
+  gap: 14px;
+}
+
 .instruction-list {
   margin-bottom: 0;
   padding-left: 34px;
@@ -649,90 +708,6 @@ textarea {
   margin-top: 18px;
 }
 
-.chatbot-widget {
-  position: fixed;
-  right: 22px;
-  bottom: 22px;
-  z-index: 20;
-  display: grid;
-  justify-items: end;
-  gap: 12px;
-}
-
-.chatbot-panel {
-  width: min(380px, calc(100vw - 28px));
-  border-radius: 24px;
-  border: 1px solid var(--line);
-  background: rgba(255, 255, 255, 0.96);
-  box-shadow: var(--shadow);
-  padding: 16px;
-}
-
-.chatbot-head {
-  display: flex;
-  justify-content: space-between;
-  gap: 14px;
-  align-items: center;
-  margin-bottom: 12px;
-}
-
-.chatbot-head span {
-  display: block;
-  color: var(--muted);
-  margin-top: 3px;
-}
-
-.chatbot-messages {
-  display: grid;
-  gap: 10px;
-  max-height: 300px;
-  overflow: auto;
-  padding-right: 4px;
-}
-
-.chat-message {
-  border-radius: 18px;
-  padding: 12px 14px;
-  background: rgba(21, 38, 56, 0.06);
-}
-
-.chat-message.user {
-  background: rgba(29, 101, 132, 0.12);
-}
-
-.chat-suggestions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin-top: 10px;
-}
-
-.chat-suggestions span {
-  border-radius: 999px;
-  padding: 6px 9px;
-  background: rgba(255, 255, 255, 0.75);
-  color: var(--teal);
-  font-size: 0.82rem;
-}
-
-.chatbot-form {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: 8px;
-  margin-top: 12px;
-}
-
-.chatbot-toggle {
-  width: 58px;
-  height: 58px;
-  border-radius: 50%;
-  background: var(--navy);
-  color: white;
-  box-shadow: var(--shadow);
-  cursor: pointer;
-  font-family: "Space Grotesk", sans-serif;
-}
-
 @media (max-width: 1180px) {
   .home-metrics,
   .split-layout,
@@ -779,6 +754,7 @@ textarea {
 
   .form-grid,
   .split-layout,
+  .payment-grid,
   .info-strip,
   .analytics-grid,
   .activity-row {

@@ -59,10 +59,11 @@ public class AuthService {
     }
 
     public AuthResponse register(RegisterRequest request) {
+        String email = normalizeEmail(request.getEmail());
         if (request.getRole() == Role.ADMIN) {
             throw new IllegalArgumentException("Admin accounts cannot be created through registration");
         }
-        if (appUserRepository.existsByEmail(request.getEmail())) {
+        if (appUserRepository.existsByEmail(email)) {
             throw new IllegalArgumentException("Email is already registered");
         }
 
@@ -71,7 +72,7 @@ public class AuthService {
 
         AppUser user = new AppUser();
         user.setName(request.getName());
-        user.setEmail(request.getEmail());
+        user.setEmail(email);
         user.setPassword(passwordEncoder.encode(request.getPassword()));
         user.setRole(request.getRole());
         if (request.getRole() == Role.TRAINER) {
@@ -81,6 +82,7 @@ public class AuthService {
             user.setExperienceYears(request.getExperienceYears());
             user.setSpecialization(request.getSpecialization());
             user.setRating(request.getRating());
+            user.setTrainerApproved(false);
         } else if (assignedTrainer != null) {
             user.setGymCode(assignedTrainer.getGymCode());
             user.setGymName(assignedTrainer.getGymName());
@@ -109,7 +111,7 @@ public class AuthService {
     }
 
     public MessageResponse forgotPassword(ForgotPasswordRequest request) {
-        AppUser user = appUserRepository.findByEmail(request.getEmail())
+        AppUser user = appUserRepository.findByEmail(normalizeEmail(request.getEmail()))
                 .orElseThrow(() -> new UsernameNotFoundException("No account found for that email"));
         String resetCode = generateResetCode();
         user.setPasswordResetCode(passwordEncoder.encode(resetCode));
@@ -122,7 +124,7 @@ public class AuthService {
     }
 
     public MessageResponse resetPassword(ResetPasswordRequest request) {
-        AppUser user = appUserRepository.findByEmail(request.getEmail())
+        AppUser user = appUserRepository.findByEmail(normalizeEmail(request.getEmail()))
                 .orElseThrow(() -> new IllegalArgumentException("Invalid reset code or email"));
         if (user.getPasswordResetExpiresAt() == null || user.getPasswordResetExpiresAt().isBefore(LocalDateTime.now())) {
             throw new IllegalArgumentException("Reset code expired. Request a new one.");
@@ -139,11 +141,12 @@ public class AuthService {
     }
 
     public AuthResponse login(LoginRequest request) {
+        String email = normalizeEmail(request.getEmail());
         authenticationManager.authenticate(
-                new UsernamePasswordAuthenticationToken(request.getEmail(), request.getPassword())
+                new UsernamePasswordAuthenticationToken(email, request.getPassword())
         );
 
-        AppUser user = appUserRepository.findByEmail(request.getEmail())
+        AppUser user = appUserRepository.findByEmail(email)
                 .orElseThrow(() -> new UsernameNotFoundException("User not found"));
         user = ensureTrainerCode(user);
 
@@ -154,8 +157,8 @@ public class AuthService {
         ensureDefaultGyms();
         String normalizedGymCode = normalizeGymCode(gymCode);
         List<AppUser> trainers = normalizedGymCode == null
-                ? appUserRepository.findByRole(Role.TRAINER)
-                : appUserRepository.findByRoleAndGymCodeIgnoreCase(Role.TRAINER, normalizedGymCode);
+                ? appUserRepository.findApprovedTrainers(Role.TRAINER)
+                : appUserRepository.findApprovedTrainersByGymCode(Role.TRAINER, normalizedGymCode);
         return trainers.stream()
                 .map(this::ensureTrainerCode)
                 .map(this::applyLegacyGymDefaults)
@@ -225,21 +228,23 @@ public class AuthService {
     }
 
     public AdminAccountResponse createAdminAccount(AdminAccountRequest request) {
+        String email = normalizeEmail(request.getEmail());
         if (request.getRole() == Role.ADMIN) {
             throw new IllegalArgumentException("Admin accounts cannot be created here");
         }
         if (request.getPassword() == null || request.getPassword().isBlank()) {
             throw new IllegalArgumentException("Password is required for new accounts");
         }
-        if (appUserRepository.existsByEmail(request.getEmail())) {
+        if (appUserRepository.existsByEmail(email)) {
             throw new IllegalArgumentException("Email is already registered");
         }
         AppUser user = new AppUser();
         user.setName(request.getName());
-        user.setEmail(request.getEmail());
+        user.setEmail(email);
         user.setRole(request.getRole());
         applyGymFromRequest(user, request.getGymCode());
         user.setPassword(passwordEncoder.encode(request.getPassword()));
+        user.setTrainerApproved(user.getRole() != Role.TRAINER || Boolean.TRUE.equals(request.getTrainerApproved()));
         user = appUserRepository.save(user);
         if (user.getRole() == Role.TRAINER) {
             user = ensureTrainerCode(user);
@@ -251,18 +256,19 @@ public class AuthService {
     }
 
     public AdminAccountResponse updateAdminAccount(Long id, AdminAccountRequest request) {
+        String email = normalizeEmail(request.getEmail());
         AppUser user = appUserRepository.findById(id)
                 .orElseThrow(() -> new IllegalArgumentException("Account not found"));
         if (user.getRole() == Role.ADMIN || request.getRole() == Role.ADMIN) {
             throw new IllegalArgumentException("Admin account cannot be edited here");
         }
-        appUserRepository.findByEmail(request.getEmail())
+        appUserRepository.findByEmail(email)
                 .filter(existing -> !existing.getId().equals(id))
                 .ifPresent(existing -> {
                     throw new IllegalArgumentException("Email is already registered");
                 });
         user.setName(request.getName());
-        user.setEmail(request.getEmail());
+        user.setEmail(email);
         user.setRole(request.getRole());
         if (request.getPassword() != null && !request.getPassword().isBlank()) {
             user.setPassword(passwordEncoder.encode(request.getPassword()));
@@ -273,6 +279,7 @@ public class AuthService {
             user.setExperienceYears(request.getExperienceYears());
             user.setSpecialization(request.getSpecialization());
             user.setRating(request.getRating());
+            user.setTrainerApproved(request.getTrainerApproved() == null || Boolean.TRUE.equals(request.getTrainerApproved()));
         } else {
             user.setTrainerCode(null);
             user.setGymCode(null);
@@ -280,7 +287,19 @@ public class AuthService {
             user.setExperienceYears(null);
             user.setSpecialization(null);
             user.setRating(null);
+            user.setTrainerApproved(true);
         }
+        return toAdminAccount(appUserRepository.save(user));
+    }
+
+    public AdminAccountResponse approveTrainer(Long id) {
+        AppUser user = appUserRepository.findById(id)
+                .orElseThrow(() -> new IllegalArgumentException("Account not found"));
+        if (user.getRole() != Role.TRAINER) {
+            throw new IllegalArgumentException("Only trainer accounts require approval");
+        }
+        user = ensureTrainerCode(user);
+        user.setTrainerApproved(true);
         return toAdminAccount(appUserRepository.save(user));
     }
 
@@ -303,6 +322,7 @@ public class AuthService {
                 user.getTrainerCode(),
                 user.getGymName(),
                 user.getGymCode(),
+                isTrainerApproved(user),
                 jwtService.generateToken(user)
         );
     }
@@ -319,6 +339,9 @@ public class AuthService {
                 .orElseThrow(() -> new IllegalArgumentException("Trainer code not found"));
         if (trainer.getRole() != Role.TRAINER) {
             throw new IllegalArgumentException("Provided trainer code does not belong to a trainer");
+        }
+        if (!isTrainerApproved(trainer)) {
+            throw new IllegalArgumentException("Selected trainer is waiting for admin approval");
         }
         String requestedGymCode = normalizeGymCode(request.getGymCode());
         if (requestedGymCode == null) {
@@ -347,6 +370,10 @@ public class AuthService {
             return null;
         }
         return gymCode.trim().toUpperCase(Locale.ROOT);
+    }
+
+    private String normalizeEmail(String email) {
+        return email == null ? null : email.trim().toLowerCase(Locale.ROOT);
     }
 
     private Gym resolveGym(String gymCode) {
@@ -411,17 +438,26 @@ public class AuthService {
 
     private List<Gym> defaultGyms() {
         return List.of(
-                new Gym("IP101", "Iron Pulse Fitness"),
-                new Gym("TS102", "Titan Strength Club"),
-                new Gym("FZ103", "FlexZone Gym"),
-                new Gym("EM104", "Elite Muscle Factory"),
-                new Gym("BM105", "Beast Mode Fitness"),
-                new Gym("PC106", "PowerCore Gym"),
-                new Gym("UF107", "UrbanFit Studio"),
-                new Gym("AS108", "Alpha Strength Arena"),
-                new Gym("ZH109", "Zenith Fitness Hub"),
-                new Gym("SI110", "Spartan Iron Club")
+                defaultGym("IP101", "Iron Pulse Fitness", "Main Road, Hyderabad", "Weights, Cardio, Functional Training"),
+                defaultGym("TS102", "Titan Strength Club", "Fitness Street, Hyderabad", "Powerlifting, Cardio, Locker Rooms"),
+                defaultGym("FZ103", "FlexZone Gym", "City Center, Hyderabad", "Cross Training, Yoga, Cardio"),
+                defaultGym("EM104", "Elite Muscle Factory", "Banjara Hills, Hyderabad", "Bodybuilding, Cardio, Personal Training"),
+                defaultGym("BM105", "Beast Mode Fitness", "Kondapur, Hyderabad", "HIIT, Strength, Functional Training"),
+                defaultGym("PC106", "PowerCore Gym", "Madhapur, Hyderabad", "Strength, Diet Coaching, Cardio"),
+                defaultGym("UF107", "UrbanFit Studio", "Gachibowli, Hyderabad", "Yoga, Cardio, Group Classes"),
+                defaultGym("AS108", "Alpha Strength Arena", "Hitech City, Hyderabad", "Strength, Olympic Lifting, Cardio"),
+                defaultGym("ZH109", "Zenith Fitness Hub", "Kukatpally, Hyderabad", "Cardio, Machines, Personal Training"),
+                defaultGym("SI110", "Spartan Iron Club", "Secunderabad, Hyderabad", "Powerlifting, Strength, Conditioning")
         );
+    }
+
+    private Gym defaultGym(String code, String name, String address, String facilities) {
+        Gym gym = new Gym(code, name);
+        gym.setAddress(address);
+        gym.setDescription("Default FitTrack Pro gym");
+        gym.setFacilities(facilities);
+        gym.setActive(true);
+        return gym;
     }
 
     private String generateTrainerCode(Long userId) {
@@ -440,10 +476,14 @@ public class AuthService {
         return user;
     }
 
+    private boolean isTrainerApproved(AppUser user) {
+        return user.getRole() != Role.TRAINER || user.getTrainerApproved() == null || Boolean.TRUE.equals(user.getTrainerApproved());
+    }
+
     private AdminAccountResponse toAdminAccount(AppUser user) {
         user = applyLegacyGymDefaults(user);
         return new AdminAccountResponse(user.getId(), user.getName(), user.getEmail(), user.getRole(),
                 user.getTrainerCode(), user.getGymName(), user.getGymCode(), user.getExperienceYears(),
-                user.getSpecialization(), user.getRating());
+                user.getSpecialization(), user.getRating(), isTrainerApproved(user));
     }
 }

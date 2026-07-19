@@ -7,17 +7,17 @@ FitTrack Pro is a Spring Boot microservices project with a React + Vite frontend
 - JWT login and registration through `auth-service`
 - Personal user signup or gym member signup with gym, trainer, and membership plan selection
 - Trainer signup with gym, experience, specialization, and rating metadata
+- Trainer approval workflow where admin approves new trainers before dashboard access
 - Admin management for gyms, trainers/users, and membership plans
 - Razorpay-style membership order and verification flow with a local demo fallback
 - Workout catalog and diet catalog seeded from the master SQL data
 - Dashboard analytics from workout, diet, BMI, calories, protein, and membership data
-- Data-backed chatbot in the gateway for BMI, calories, workouts, diet, and membership questions
 - React frontend with protected dashboard navigation after authentication
 
 ## Services
 
 - `service-registry` (`8761`) - Eureka server
-- `api-gateway` (`8080`) - routing, JWT validation, OpenAPI overview, chatbot
+- `api-gateway` (`8080`) - routing, JWT validation, OpenAPI overview
 - `auth-service` (dynamic port via Eureka) - login, signup, gyms, trainers, membership, payments
 - `user-service` (`8082`) - profile management and BMI fields
 - `workout-service` (`8083`) - workout plans, completion, workout catalog
@@ -26,7 +26,7 @@ FitTrack Pro is a Spring Boot microservices project with a React + Vite frontend
 - `notification-service` (`8087`) - app notifications and email support
 - `frontend` (`5173`) - React UI
 
-`activity-service` and manual step-goal pages are no longer part of the active project flow.
+The old `activity-service` folder has been removed from this local working application; workout, diet, progress, and BMI data now come from the active services listed above.
 
 ## Database Setup
 
@@ -196,7 +196,6 @@ The Workout and Diet UI pages now display and apply this extra catalog informati
 - `GET /analytics/user/{userId}/weekly`
 - `GET /notifications/user/{userId}`
 - `PUT /notifications/{id}/read`
-- `POST /chatbot`
 - `GET /openapi/fittrack-pro`
 
 ## Verify

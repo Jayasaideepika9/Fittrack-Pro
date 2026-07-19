@@ -17,7 +17,7 @@ public class OpenApiConfig {
                 .info(new Info()
                         .title("FitTrack Pro API Gateway")
                         .version("1.0.0")
-                        .description("Gateway routes, chatbot endpoints, JWT security, and FitTrack Pro OpenAPI overview."))
+                        .description("Gateway routes, JWT security, and FitTrack Pro OpenAPI overview."))
                 .components(new Components().addSecuritySchemes("bearerAuth",
                         new SecurityScheme()
                                 .type(SecurityScheme.Type.HTTP)

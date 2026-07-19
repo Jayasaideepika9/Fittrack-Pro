@@ -50,9 +50,11 @@ public class WorkoutService {
         workoutPlan.setEstimatedCaloriesBurned(request.getEstimatedCaloriesBurned());
         workoutPlan.setEquipmentNeeded(request.getEquipmentNeeded());
         workoutPlan = workoutPlanRepository.save(workoutPlan);
-        notificationDispatchService.notifyUser(workoutPlan.getUserId(), "New workout assigned",
-                "Your trainer assigned a new workout for " + workoutPlan.getAssignedDate()
-                        + ": " + workoutPlan.getWorkoutName(), "USER_WORKOUT");
+        if (!workoutPlan.getUserId().equals(workoutPlan.getTrainerId())) {
+            notificationDispatchService.notifyUser(workoutPlan.getUserId(), "New workout assigned",
+                    "Your trainer assigned a new workout for " + workoutPlan.getAssignedDate()
+                            + ": " + workoutPlan.getWorkoutName(), "USER_WORKOUT");
+        }
         return mapWorkoutPlan(workoutPlan);
     }
 
@@ -91,11 +93,18 @@ public class WorkoutService {
         if (Boolean.TRUE.equals(completion.getCompleted())) {
             WorkoutCompletion savedCompletion = completion;
             workoutPlanRepository.findById(completion.getWorkoutId()).ifPresent(plan ->
-                    notificationDispatchService.notifyUser(plan.getTrainerId(), "User completed workout",
-                            "User #" + savedCompletion.getUserId() + " completed workout: " + plan.getWorkoutName(),
-                            "TRAINER_WORKOUT"));
+                    notifyTrainerAboutCompletion(plan, savedCompletion));
         }
         return mapWorkoutCompletion(completion);
+    }
+
+    private void notifyTrainerAboutCompletion(WorkoutPlan plan, WorkoutCompletion completion) {
+        if (plan.getTrainerId() == null || plan.getTrainerId().equals(plan.getUserId())) {
+            return;
+        }
+        notificationDispatchService.notifyUser(plan.getTrainerId(), "User completed workout",
+                "User #" + completion.getUserId() + " completed workout: " + plan.getWorkoutName(),
+                "TRAINER_WORKOUT");
     }
 
     public List<WorkoutCompletionResponse> getUserCompletions(Long userId) {

@@ -2,6 +2,7 @@ package com.fittrackpro.auth.config;
 
 import com.fittrackpro.auth.repository.AppUserRepository;
 import com.fittrackpro.auth.entity.AppUser;
+import java.util.Locale;
 import java.util.Optional;
 import org.springframework.beans.factory.BeanCreationException;
 import org.springframework.context.annotation.Bean;
@@ -49,7 +50,7 @@ public class SecurityConfig {
     @Bean
     UserDetailsService userDetailsService() {
         return username -> {
-            Optional<AppUser> optionalUser = appUserRepository.findByEmail(username);
+            Optional<AppUser> optionalUser = appUserRepository.findByEmail(username.trim().toLowerCase(Locale.ROOT));
             AppUser user = optionalUser.orElseThrow(() -> new UsernameNotFoundException("User not found"));
             return User.withUsername(user.getEmail())
                     .password(user.getPassword())

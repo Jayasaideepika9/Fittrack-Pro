@@ -33,7 +33,7 @@ public class WorkoutController {
     }
 
     @PostMapping("/create")
-    @PreAuthorize("hasRole('TRAINER')")
+    @PreAuthorize("hasAnyRole('USER', 'TRAINER')")
     @ResponseStatus(HttpStatus.CREATED)
     public WorkoutPlanResponse createWorkout(@Valid @RequestBody WorkoutPlanRequest request) {
         return workoutService.createWorkout(request);

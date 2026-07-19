@@ -3,6 +3,7 @@ package com.fittrackpro.auth.controller;
 import java.time.LocalDateTime;
 import java.util.Map;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -18,6 +19,15 @@ public class GlobalExceptionHandler {
         return Map.of(
                 "timestamp", LocalDateTime.now(),
                 "error", exception.getMessage()
+        );
+    }
+
+    @ExceptionHandler(BadCredentialsException.class)
+    @ResponseStatus(HttpStatus.UNAUTHORIZED)
+    public Map<String, Object> handleBadCredentials() {
+        return Map.of(
+                "timestamp", LocalDateTime.now(),
+                "error", "Invalid email or password"
         );
     }
 

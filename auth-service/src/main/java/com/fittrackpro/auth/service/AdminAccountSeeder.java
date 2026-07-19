@@ -11,7 +11,8 @@ import org.springframework.stereotype.Component;
 @Component
 public class AdminAccountSeeder {
 
-    private static final String ADMIN_EMAIL = "admin@fittrack.com";
+    private static final String LEGACY_ADMIN_EMAIL = "admin@fittrack.com";
+    private static final String ADMIN_EMAIL = "admin@fittrackpro.com";
     private static final String ADMIN_PASSWORD = "admin123";
 
     private final AppUserRepository appUserRepository;
@@ -29,6 +30,12 @@ public class AdminAccountSeeder {
     @PostConstruct
     public void seedDefaultAdminAccount() {
         ensureRoleColumnAcceptsAdmin();
+        appUserRepository.findByEmail(LEGACY_ADMIN_EMAIL).ifPresent(legacyAdmin -> {
+            if (appUserRepository.findByEmail(ADMIN_EMAIL).isEmpty()) {
+                legacyAdmin.setEmail(ADMIN_EMAIL);
+                appUserRepository.save(legacyAdmin);
+            }
+        });
         appUserRepository.findByEmail(ADMIN_EMAIL).map(admin -> {
             admin.setName("FitTrack Admin");
             admin.setRole(Role.ADMIN);

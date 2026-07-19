@@ -11,6 +11,7 @@ public class AuthResponse {
     private String trainerCode;
     private String gymName;
     private String gymCode;
+    private Boolean trainerApproved;
     private String token;
 
     public AuthResponse() {
@@ -27,6 +28,11 @@ public class AuthResponse {
 
     public AuthResponse(Long id, String name, String email, Role role, String trainerCode,
                         String gymName, String gymCode, String token) {
+        this(id, name, email, role, trainerCode, gymName, gymCode, true, token);
+    }
+
+    public AuthResponse(Long id, String name, String email, Role role, String trainerCode,
+                        String gymName, String gymCode, Boolean trainerApproved, String token) {
         this.id = id;
         this.name = name;
         this.email = email;
@@ -34,6 +40,7 @@ public class AuthResponse {
         this.trainerCode = trainerCode;
         this.gymName = gymName;
         this.gymCode = gymCode;
+        this.trainerApproved = trainerApproved;
         this.token = token;
     }
 
@@ -63,6 +70,10 @@ public class AuthResponse {
 
     public String getGymCode() {
         return gymCode;
+    }
+
+    public Boolean getTrainerApproved() {
+        return trainerApproved;
     }
 
     public String getToken() {

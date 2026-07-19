@@ -43,6 +43,8 @@ public class AppUser {
 
     private Double rating;
 
+    private Boolean trainerApproved = true;
+
     private Long assignedTrainerId;
 
     private String assignedTrainerName;
@@ -152,6 +154,14 @@ public class AppUser {
 
     public void setRating(Double rating) {
         this.rating = rating;
+    }
+
+    public Boolean getTrainerApproved() {
+        return trainerApproved;
+    }
+
+    public void setTrainerApproved(Boolean trainerApproved) {
+        this.trainerApproved = trainerApproved;
     }
 
     public Long getAssignedTrainerId() {

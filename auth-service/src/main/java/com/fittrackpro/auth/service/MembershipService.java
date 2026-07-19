@@ -16,15 +16,10 @@ import com.fittrackpro.auth.repository.MembershipPlanRepository;
 import com.fittrackpro.auth.repository.PaymentRecordRepository;
 import com.fittrackpro.auth.repository.UserMembershipRepository;
 import jakarta.annotation.PostConstruct;
-import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.util.HexFormat;
 import java.util.List;
 import java.util.UUID;
-import javax.crypto.Mac;
-import javax.crypto.spec.SecretKeySpec;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 @Service
@@ -33,31 +28,31 @@ public class MembershipService {
     private static final String ACTIVE = "ACTIVE";
     private static final String EXPIRED = "EXPIRED";
     private static final String PENDING = "PENDING";
+    private static final int DEMO_MEMBERSHIP_AMOUNT = 1;
+    private static final String DEMO_UPI_ID = "e.jayasaideepika@oksbi";
+    private static final String DEMO_PAYEE_NAME = "Jayasai Deepika";
 
     private final MembershipPlanRepository membershipPlanRepository;
     private final PaymentRecordRepository paymentRecordRepository;
     private final UserMembershipRepository userMembershipRepository;
     private final AppUserRepository appUserRepository;
-    private final String razorpayKeySecret;
 
     public MembershipService(MembershipPlanRepository membershipPlanRepository,
                              PaymentRecordRepository paymentRecordRepository,
                              UserMembershipRepository userMembershipRepository,
-                             AppUserRepository appUserRepository,
-                             @Value("${razorpay.key-secret:fittrack-local-razorpay-secret}") String razorpayKeySecret) {
+                             AppUserRepository appUserRepository) {
         this.membershipPlanRepository = membershipPlanRepository;
         this.paymentRecordRepository = paymentRecordRepository;
         this.userMembershipRepository = userMembershipRepository;
         this.appUserRepository = appUserRepository;
-        this.razorpayKeySecret = razorpayKeySecret;
     }
 
     @PostConstruct
     public void seedDefaultPlans() {
-        seedPlan("Basic", 999, 1);
-        seedPlan("Standard", 2499, 3);
-        seedPlan("Premium", 4999, 6);
-        seedPlan("Elite", 8999, 12);
+        seedPlan("Basic", 1);
+        seedPlan("Standard", 3);
+        seedPlan("Premium", 6);
+        seedPlan("Elite", 12);
     }
 
     public List<MembershipPlanResponse> getActivePlans() {
@@ -101,23 +96,26 @@ public class MembershipService {
         if (!Boolean.TRUE.equals(plan.getActive())) {
             throw new IllegalArgumentException("Membership plan is disabled");
         }
+        String orderId = "upi_demo_" + UUID.randomUUID().toString().replace("-", "");
+        String upiUri = buildUpiPaymentUri(orderId, plan);
         PaymentRecord payment = new PaymentRecord();
         payment.setUserId(user.getId());
         payment.setMembershipPlanId(plan.getId());
-        payment.setAmount(plan.getAmount());
-        payment.setOrderId("order_" + UUID.randomUUID().toString().replace("-", ""));
+        payment.setAmount(DEMO_MEMBERSHIP_AMOUNT);
+        payment.setOrderId(orderId);
         payment.setStatus(PENDING);
         paymentRecordRepository.save(payment);
-        return new RazorpayOrderResponse(payment.getOrderId(), plan.getAmount() * 100, "INR", plan.getId());
+        return new RazorpayOrderResponse(payment.getOrderId(), DEMO_MEMBERSHIP_AMOUNT, "INR", plan.getId(),
+                DEMO_UPI_ID, DEMO_PAYEE_NAME, upiUri, "/assets/admin-upi-qr.jpeg");
     }
 
     public MembershipStatusResponse verifyPayment(PaymentVerificationRequest request) {
         PaymentRecord payment = paymentRecordRepository.findByOrderId(request.getOrderId())
                 .orElseThrow(() -> new IllegalArgumentException("Payment order not found"));
-        if (!isValidSignature(request)) {
+        if (!isValidUpiReference(request)) {
             payment.setStatus("FAILED");
             paymentRecordRepository.save(payment);
-            throw new IllegalArgumentException("Payment signature verification failed");
+            throw new IllegalArgumentException("Enter the UPI transaction/reference id after paying Rs.1.");
         }
 
         MembershipPlan plan = membershipPlanRepository.findById(payment.getMembershipPlanId())
@@ -158,13 +156,19 @@ public class MembershipService {
                         null, null, null, null, null, null));
     }
 
-    private void seedPlan(String name, int amount, int durationMonths) {
-        if (membershipPlanRepository.findByNameIgnoreCase(name).isPresent()) {
+    private void seedPlan(String name, int durationMonths) {
+        var existing = membershipPlanRepository.findByNameIgnoreCase(name);
+        if (existing.isPresent()) {
+            MembershipPlan plan = existing.get();
+            if (!isDemoMembershipAmount(plan.getAmount())) {
+                plan.setAmount(DEMO_MEMBERSHIP_AMOUNT);
+                membershipPlanRepository.save(plan);
+            }
             return;
         }
         MembershipPlan plan = new MembershipPlan();
         plan.setName(name);
-        plan.setAmount(amount);
+        plan.setAmount(DEMO_MEMBERSHIP_AMOUNT);
         plan.setDurationMonths(durationMonths);
         plan.setActive(true);
         membershipPlanRepository.save(plan);
@@ -172,14 +176,14 @@ public class MembershipService {
 
     private void applyPlanRequest(MembershipPlan plan, MembershipPlanRequest request) {
         plan.setName(request.getName());
-        plan.setAmount(request.getAmount());
+        plan.setAmount(DEMO_MEMBERSHIP_AMOUNT);
         plan.setDurationMonths(request.getDurationMonths());
         plan.setActive(request.getActive() == null || Boolean.TRUE.equals(request.getActive()));
     }
 
     private MembershipPlanResponse toPlanResponse(MembershipPlan plan) {
-        return new MembershipPlanResponse(plan.getId(), plan.getName(), plan.getAmount(),
-                plan.getDurationMonths(), plan.getActive());
+        return new MembershipPlanResponse(plan.getId(), plan.getName(), DEMO_MEMBERSHIP_AMOUNT,
+                plan.getDurationMonths(), plan.getActive(), benefitsFor(plan.getName()));
     }
 
     private MembershipStatusResponse toStatusResponse(UserMembership membership) {
@@ -194,18 +198,31 @@ public class MembershipService {
                 membership.getStartDate(), membership.getExpiryDate());
     }
 
-    private boolean isValidSignature(PaymentVerificationRequest request) {
-        if (request.getSignature() == null || request.getSignature().isBlank()
-                || "demo_signature".equals(request.getSignature())) {
-            return true;
-        }
-        try {
-            Mac mac = Mac.getInstance("HmacSHA256");
-            mac.init(new SecretKeySpec(razorpayKeySecret.getBytes(StandardCharsets.UTF_8), "HmacSHA256"));
-            byte[] digest = mac.doFinal((request.getOrderId() + "|" + request.getPaymentId()).getBytes(StandardCharsets.UTF_8));
-            return HexFormat.of().formatHex(digest).equals(request.getSignature());
-        } catch (java.security.GeneralSecurityException error) {
-            throw new IllegalStateException("Unable to verify payment signature", error);
-        }
+    private boolean isValidUpiReference(PaymentVerificationRequest request) {
+        return request.getPaymentId() != null && !request.getPaymentId().isBlank()
+                && request.getPaymentId().trim().length() >= 6;
+    }
+
+    private boolean isDemoMembershipAmount(Integer amount) {
+        return amount != null && amount == DEMO_MEMBERSHIP_AMOUNT;
+    }
+
+    private String buildUpiPaymentUri(String orderId, MembershipPlan plan) {
+        return "upi://pay?pa=" + DEMO_UPI_ID
+                + "&pn=Jayasai%20Deepika"
+                + "&am=" + DEMO_MEMBERSHIP_AMOUNT
+                + "&cu=INR"
+                + "&tn=FitTrack%20Pro%20" + plan.getName().replace(" ", "%20")
+                + "%20Membership%20" + orderId;
+    }
+
+    private String benefitsFor(String planName) {
+        String normalized = planName == null ? "" : planName.trim().toLowerCase();
+        return switch (normalized) {
+            case "standard" -> "Everything in Basic, 3-month trainer continuity, extended progress history, workout and diet plan reviews.";
+            case "premium" -> "Everything in Standard, 6-month membership, priority trainer follow-up, richer progress comparison, diet adherence tracking.";
+            case "elite" -> "Everything in Premium, 12-month membership, long-term transformation tracking, highest priority support, full trainer-led planning.";
+            default -> "Gym access under selected trainer, member profile, BMI dashboard, workout log, diet log, notifications, and progress analytics.";
+        };
     }
 }

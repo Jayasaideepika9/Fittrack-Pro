@@ -25,7 +25,7 @@
 <body>
   <main class="page">
     <h1>FitTrack Pro Project Start And Website Flow Guide</h1>
-    <p class="subtitle">How to start every service, open Eureka, run frontend, open Swagger, and use the three website roles. Generated 2026-07-16.</p>
+    <p class="subtitle">How to start every service, open Eureka, run frontend, open Swagger, and use the three website roles. Generated 2026-07-19.</p>
     
 <section>
   <h2>1. Before Running</h2>
@@ -42,7 +42,7 @@ mysql -uroot -proot &lt; database\fittrack_pro_office_laptop_setup.sql</pre>
   <h2>2. Run Backend Services In Eclipse</h2>
   <p>In Eclipse, open each main class and choose <code>Run As -&gt; Java Application</code> in this exact order.</p>
   <table><thead><tr><th>Order</th><th>Project</th><th>Main class</th><th>Port</th><th>Why run here</th></tr></thead><tbody><tr><td>1</td><td><code>service-registry</code></td><td><code>com.fittrackpro.registry.ServiceRegistryApplication</code></td><td>8761</td><td>Start first. Eureka dashboard.</td></tr><tr><td>2</td><td><code>api-gateway</code></td><td><code>com.fittrackpro.gateway.ApiGatewayApplication</code></td><td>8080</td><td>Routes frontend/API traffic and validates JWT.</td></tr><tr><td>3</td><td><code>auth-service</code></td><td><code>com.fittrackpro.auth.AuthServiceApplication</code></td><td>dynamic in Eureka</td><td>Login, signup, gyms, trainers, memberships, payments.</td></tr><tr><td>4</td><td><code>user-service</code></td><td><code>com.fittrackpro.user.UserServiceApplication</code></td><td>8082</td><td>Profiles and BMI inputs.</td></tr><tr><td>5</td><td><code>workout-service</code></td><td><code>com.fittrackpro.workout.WorkoutServiceApplication</code></td><td>8083</td><td>Workout plans, completion, workout catalog.</td></tr><tr><td>6</td><td><code>diet-service</code></td><td><code>com.fittrackpro.diet.DietServiceApplication</code></td><td>8084</td><td>Diet plans, logs, food catalog.</td></tr><tr><td>7</td><td><code>progress-service</code></td><td><code>com.fittrackpro.progress.ProgressServiceApplication</code></td><td>8086</td><td>Daily and weekly progress analytics/charts data.</td></tr><tr><td>8</td><td><code>notification-service</code></td><td><code>com.fittrackpro.notification.NotificationServiceApplication</code></td><td>8087</td><td>Notifications and email support.</td></tr></tbody></table>
-  <div class="warn">The old <code>activity-service</code> is not part of the active run order now. Do not start it for the current demo flow.</div>
+  <div class="note">The old activity-service module was removed from this local working application. Use workout-service, diet-service, progress-service, and user-service for the current dashboard flow.</div>
 </section>
 
 <section>
@@ -74,14 +74,28 @@ npm run dev</pre>
     <li>User opens frontend and sees login/signup.</li>
     <li>User registers as personal user or gym member.</li>
     <li>Gym member selects gym, trainer, and membership plan.</li>
-    <li>Payment/membership activation runs through the local Razorpay-style flow.</li>
+    <li>Payment/membership activation runs through the local Rs.1 UPI QR demo flow for this PC/laptop.</li>
     <li>User reaches dashboard and uses profile, BMI, membership, workouts, diet, notifications, chatbot, and progress dashboard.</li>
     <li>Progress charts use workout, diet, calories, protein, BMI, and completion analytics.</li>
   </ol>
 </section>
 
 <section>
-  <h2>6. Website Flow For Trainer</h2>
+  <h2>6. Local UPI Demo Payment Flow</h2>
+  <ol>
+    <li>User chooses <code>Join under a trainer</code>, selects gym, trainer, and membership plan.</li>
+    <li>Every membership plan is charged as a Rs.1 demo payment.</li>
+    <li>The frontend calls <code>/auth/payments/razorpay/order</code>; this route now returns a local UPI demo order, payee, QR asset, and Rs.1 UPI URI.</li>
+    <li>The user scans the local admin UPI QR or opens the Rs.1 UPI URI and pays <code>e.jayasaideepika@oksbi</code>.</li>
+    <li>The user enters the UPI transaction/reference id in the app.</li>
+    <li>The frontend calls <code>/auth/payments/razorpay/verify</code>; backend stores payment success and activates membership locally.</li>
+    <li>After success, the user reaches the home dashboard. Without confirmation, the dashboard is not opened.</li>
+  </ol>
+  <div class="note">This is a local demo flow for your PC/laptop. Real bank settlement verification would need a payment provider webhook/API.</div>
+</section>
+
+<section>
+  <h2>7. Website Flow For Trainer</h2>
   <ol>
     <li>Trainer logs in or signs up as trainer.</li>
     <li>Trainer account contains gym, specialization, experience years, and rating.</li>
@@ -92,7 +106,7 @@ npm run dev</pre>
 </section>
 
 <section>
-  <h2>7. Website Flow For Admin</h2>
+  <h2>8. Website Flow For Admin</h2>
   <ol>
     <li>Admin logs in.</li>
     <li>Admin manages users and trainers.</li>

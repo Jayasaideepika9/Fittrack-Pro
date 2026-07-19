@@ -27,6 +27,8 @@ public class AdminAccountRequest {
 
     private Double rating;
 
+    private Boolean trainerApproved;
+
     public String getName() {
         return name;
     }
@@ -89,5 +91,13 @@ public class AdminAccountRequest {
 
     public void setRating(Double rating) {
         this.rating = rating;
+    }
+
+    public Boolean getTrainerApproved() {
+        return trainerApproved;
+    }
+
+    public void setTrainerApproved(Boolean trainerApproved) {
+        this.trainerApproved = trainerApproved;
     }
 }

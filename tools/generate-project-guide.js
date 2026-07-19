@@ -84,7 +84,7 @@ mysql -uroot -proot &lt; database\\fittrack_pro_office_laptop_setup.sql</pre>
   <h2>2. Run Backend Services In Eclipse</h2>
   <p>In Eclipse, open each main class and choose <code>Run As -&gt; Java Application</code> in this exact order.</p>
   ${serviceTable()}
-  <div class="warn">The old <code>activity-service</code> is not part of the active run order now. Do not start it for the current demo flow.</div>
+  <div class="note">The old activity-service module was removed from this local working application. Use workout-service, diet-service, progress-service, and user-service for the current dashboard flow.</div>
 </section>
 
 <section>
@@ -116,14 +116,28 @@ npm run dev</pre>
     <li>User opens frontend and sees login/signup.</li>
     <li>User registers as personal user or gym member.</li>
     <li>Gym member selects gym, trainer, and membership plan.</li>
-    <li>Payment/membership activation runs through the local Razorpay-style flow.</li>
+    <li>Payment/membership activation runs through the local Rs.1 UPI QR demo flow for this PC/laptop.</li>
     <li>User reaches dashboard and uses profile, BMI, membership, workouts, diet, notifications, chatbot, and progress dashboard.</li>
     <li>Progress charts use workout, diet, calories, protein, BMI, and completion analytics.</li>
   </ol>
 </section>
 
 <section>
-  <h2>6. Website Flow For Trainer</h2>
+  <h2>6. Local UPI Demo Payment Flow</h2>
+  <ol>
+    <li>User chooses <code>Join under a trainer</code>, selects gym, trainer, and membership plan.</li>
+    <li>Every membership plan is charged as a Rs.1 demo payment.</li>
+    <li>The frontend calls <code>/auth/payments/razorpay/order</code>; this route now returns a local UPI demo order, payee, QR asset, and Rs.1 UPI URI.</li>
+    <li>The user scans the local admin UPI QR or opens the Rs.1 UPI URI and pays <code>e.jayasaideepika@oksbi</code>.</li>
+    <li>The user enters the UPI transaction/reference id in the app.</li>
+    <li>The frontend calls <code>/auth/payments/razorpay/verify</code>; backend stores payment success and activates membership locally.</li>
+    <li>After success, the user reaches the home dashboard. Without confirmation, the dashboard is not opened.</li>
+  </ol>
+  <div class="note">This is a local demo flow for your PC/laptop. Real bank settlement verification would need a payment provider webhook/API.</div>
+</section>
+
+<section>
+  <h2>7. Website Flow For Trainer</h2>
   <ol>
     <li>Trainer logs in or signs up as trainer.</li>
     <li>Trainer account contains gym, specialization, experience years, and rating.</li>
@@ -134,7 +148,7 @@ npm run dev</pre>
 </section>
 
 <section>
-  <h2>7. Website Flow For Admin</h2>
+  <h2>8. Website Flow For Admin</h2>
   <ol>
     <li>Admin logs in.</li>
     <li>Admin manages users and trainers.</li>

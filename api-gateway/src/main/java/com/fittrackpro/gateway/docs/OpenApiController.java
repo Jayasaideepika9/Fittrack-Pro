@@ -55,8 +55,7 @@ public class OpenApiController {
                         path("/analytics/user/{userId}/weekly", operation("get", "Get weekly analytics")),
                         path("/notifications", operation("post", "Create in-app notification")),
                         path("/notifications/user/{userId}", operation("get", "List user notifications")),
-                        path("/notifications/{id}/read", operation("put", "Mark notification read")),
-                        path("/chatbot/message", operation("post", "Ask FitTrack Pro chatbot"))
+                        path("/notifications/{id}/read", operation("put", "Mark notification read"))
                 )
         );
     }

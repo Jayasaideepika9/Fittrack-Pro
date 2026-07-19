@@ -139,9 +139,10 @@ describe("App authentication flow", () => {
       .toBe(Node.DOCUMENT_POSITION_FOLLOWING);
     expect(screen.getByLabelText("Trainer").compareDocumentPosition(screen.getByLabelText("Age")))
       .toBe(Node.DOCUMENT_POSITION_FOLLOWING);
-    expect(screen.getByLabelText("Age").compareDocumentPosition(screen.getByLabelText("Weight (kg)")))
+    expect(screen.getByLabelText("Age").compareDocumentPosition(screen.getByLabelText("Height (cm)")))
       .toBe(Node.DOCUMENT_POSITION_FOLLOWING);
-    expect(screen.queryByLabelText("Height (cm)")).not.toBeInTheDocument();
+    expect(screen.getByLabelText("Height (cm)").compareDocumentPosition(screen.getByLabelText("Weight (kg)")))
+      .toBe(Node.DOCUMENT_POSITION_FOLLOWING);
 
     fireEvent.change(await screen.findByLabelText("Gym"), {
       target: { value: "PC106" }

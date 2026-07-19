@@ -32,7 +32,6 @@ ACTIVE_ORDER = [
     "progress-service",
     "notification-service",
     "frontend",
-    "activity-service",
 ]
 
 EXTENSIONS = {".java", ".jsx", ".js", ".css", ".properties", ".xml", ".json"}
@@ -167,8 +166,6 @@ def tech_stack(rel: str, code: str) -> list[str]:
 
 def purpose(rel: str, code: str) -> str:
     name = Path(rel).name
-    if rel.startswith("activity-service/"):
-        return "Legacy inactive activity-service file kept in the workspace. It is documented here because the file exists, but it is not part of the current active run order."
     if name == "pom.xml":
         return "Maven build file. It declares module dependencies, plugins, Java version behavior, and packaging/test settings."
     if name == "package.json":
@@ -223,8 +220,6 @@ def flow(rel: str) -> str:
         return "Flow: this service starts first so the other services can register and discover each other by service name."
     if rel.startswith("frontend/"):
         return "Flow: React renders login/signup first, then role-specific dashboards after authentication, and calls APIs through the configured base URL."
-    if rel.startswith("activity-service/"):
-        return "Flow: this is legacy/inactive code from the older step/activity feature. The current run order and gateway no longer use it."
     return "Flow: project-level configuration supports builds, checks, or shared tooling."
 
 
@@ -275,7 +270,8 @@ def build_pdf():
     story = [
         Paragraph("FitTrack Pro Full Code Flow Guide", styles["title"]),
         Paragraph("This guide contains each code/config file, why it is used, the request/runtime flow it belongs to, the tech stack signals in that file, annotation explanations, and the whole source code with line numbers.", styles["body"]),
-        Paragraph(f"Files included: {len(source_files)}. Active services are shown first; physically present legacy activity-service files are included and clearly marked inactive.", styles["body"]),
+        Paragraph("Current local payment flow: trainer-linked users choose a membership plan, scan the local admin UPI QR or open the Rs.1 UPI link for e.jayasaideepika@oksbi, enter the UPI transaction/reference id, and then auth-service stores payment success and activates membership before the dashboard opens.", styles["body"]),
+        Paragraph(f"Files included: {len(source_files)}. Active services are shown first. The old activity-service module is removed from the current local working application.", styles["body"]),
         Spacer(1, 6),
         Paragraph("Active startup order: service-registry, api-gateway, auth-service, user-service, workout-service, diet-service, progress-service, notification-service, frontend.", styles["body"]),
         PageBreak(),
@@ -289,8 +285,6 @@ def build_pdf():
         if top != current_top:
             current_top = top
             story.append(Paragraph(f"Module: {top}", styles["h1"]))
-            if top == "activity-service":
-                story.append(Paragraph("Note: this module is documented because it exists in the workspace, but it is not in the active parent Maven module list or current run flow.", styles["body"]))
         story.append(Paragraph(f"{index}. {rel}", styles["h2"]))
         story.append(Paragraph(f"<b>Why used:</b> {purpose(rel, code)}", styles["body"]))
         story.append(Paragraph(f"<b>Flow:</b> {flow(rel)}", styles["body"]))
