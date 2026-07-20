@@ -118,6 +118,13 @@ const emptyMembershipPlanForm = {
   active: true
 };
 
+const membershipDisplayPrices = {
+  basic: 499,
+  standard: 899,
+  premium: 1299,
+  elite: 1599
+};
+
 const emptySupportForm = {
   name: "",
   email: "",
@@ -1409,7 +1416,7 @@ function App() {
                             <option value="">Select plan</option>
                             {membershipPlans.map((plan) => (
                               <option key={plan.id} value={plan.id}>
-                                {plan.name} - Rs.1 demo - {plan.durationMonths} month(s)
+                                {plan.name} - Rs.{formatNumber(membershipDisplayPrices[String(plan.name || "").trim().toLowerCase()] || plan.amount || 1)} membership - {plan.durationMonths} month(s)
                               </option>
                             ))}
                           </select>
